@@ -4,7 +4,7 @@ import {
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, DINING, BAR, COUCH, ARMCHAIR, BEAMS,
+  WALL_THICK, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -381,6 +381,57 @@ export default function FloorPlan() {
         {/* Couch + TV */}
         <Couch px={px} py={py} scale={SCALE} />
         <Tv px={px} py={py} scale={SCALE} />
+        {/* Distance from the SW corner to the TV console's near face (along the 45° diagonal) */}
+        {(() => {
+          const brown = C.stud
+          const cornerX = 0, cornerY = H_LEFT
+          const dx = TV.cx - cornerX, dy = TV.cy - cornerY
+          const len = Math.hypot(dx, dy)
+          const ux = dx / len, uy = dy / len
+          // pull back half the console depth toward the corner to reach the near face
+          const nx = TV.cx - ux * (TV.consoleD / 2)
+          const ny = TV.cy - uy * (TV.consoleD / 2)
+          const gap = Math.hypot(nx - cornerX, ny - cornerY).toFixed(2)
+          const mx = (px(cornerX) + px(nx)) / 2
+          const my = (py(cornerY) + py(ny)) / 2
+          return (
+            <g>
+              <line x1={px(cornerX)} y1={py(cornerY)} x2={px(nx)} y2={py(ny)}
+                    stroke={brown} strokeWidth={1.2}
+                    markerStart="url(#arrowEnd-r)" markerEnd="url(#arrow-r)" />
+              <text x={mx + 12} y={my} fill={brown} fontSize={15} fontWeight="600"
+                    fontFamily="'Helvetica Neue',Arial,sans-serif">{gap} m</text>
+            </g>
+          )
+        })()}
+        {/* TV stand width (along the console's front face, at 45°) */}
+        {(() => {
+          const brown = C.stud
+          const dcx = TV.cx - 0, dcy = TV.cy - H_LEFT
+          const dl = Math.hypot(dcx, dcy)
+          const rux = dcx / dl, ruy = dcy / dl    // corner→center: room-facing (depth) direction
+          const lux = -ruy, luy = rux             // console length axis (perpendicular)
+          const halfW = TV.consoleW / 2, halfD = TV.consoleD / 2
+          const off = 0.22                        // dim line offset off the front face
+          const fx = TV.cx + rux * halfD, fy = TV.cy + ruy * halfD   // front face center
+          const a1x = fx + lux * halfW, a1y = fy + luy * halfW       // face ends
+          const a2x = fx - lux * halfW, a2y = fy - luy * halfW
+          const e1x = a1x + rux * off, e1y = a1y + ruy * off         // dim line ends
+          const e2x = a2x + rux * off, e2y = a2y + ruy * off
+          const mx = (px(e1x) + px(e2x)) / 2, my = (py(e1y) + py(e2y)) / 2
+          return (
+            <g>
+              <line x1={px(a1x)} y1={py(a1y)} x2={px(e1x)} y2={py(e1y)} stroke={C.helper} strokeWidth={0.8} />
+              <line x1={px(a2x)} y1={py(a2y)} x2={px(e2x)} y2={py(e2y)} stroke={C.helper} strokeWidth={0.8} />
+              <line x1={px(e1x)} y1={py(e1y)} x2={px(e2x)} y2={py(e2y)} stroke={brown} strokeWidth={1.2}
+                    markerStart="url(#arrowEnd-r)" markerEnd="url(#arrow-r)" />
+              <text x={mx + rux * 16} y={my + ruy * 16} fill={brown} fontSize={15} fontWeight="600"
+                    textAnchor="middle" fontFamily="'Helvetica Neue',Arial,sans-serif">
+                {TV.consoleW.toFixed(2)} m
+              </text>
+            </g>
+          )
+        })()}
         {/* Couch dimensions (axis-aligned facings only) */}
         {COUCH.facing.length <= 5 && (() => {
           const { cx, cy, w, d, facing } = COUCH
