@@ -432,6 +432,24 @@ export default function FloorPlan() {
             </g>
           )
         })()}
+        {/* TV → couch viewing distance (along the NE sightline) */}
+        {(() => {
+          const blue = C.opening
+          const k = Math.SQRT1_2                       // cos/sin 45°
+          const off = TV.consoleD / 2 - 0.03           // screen inset from console center toward the corner
+          const sx = TV.cx - off * k, sy = TV.cy + off * k   // screen center (plan)
+          const dist = Math.hypot(COUCH.cx - sx, COUCH.cy - sy).toFixed(2)
+          const mx = (px(sx) + px(COUCH.cx)) / 2, my = (py(sy) + py(COUCH.cy)) / 2
+          return (
+            <g>
+              <line x1={px(sx)} y1={py(sy)} x2={px(COUCH.cx)} y2={py(COUCH.cy)}
+                    stroke={blue} strokeWidth={1.2}
+                    markerStart="url(#arrowEnd-b)" markerEnd="url(#arrow-b)" />
+              <text x={mx + 12} y={my + 16} fill={blue} fontSize={15} fontWeight="600"
+                    fontFamily="'Helvetica Neue',Arial,sans-serif">{dist} m</text>
+            </g>
+          )
+        })()}
         {/* Couch dimensions (axis-aligned facings only) */}
         {COUCH.facing.length <= 5 && (() => {
           const { cx, cy, w, d, facing } = COUCH

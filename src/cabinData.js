@@ -200,7 +200,7 @@ export const BAR = {
 // 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
 // toward the TV on the A-frame wall, so the view threads between S2/S3.
 export const COUCH = {
-  cx: 2.49, cy: 5.61,   // NE of the SW-corner TV, centered on its NE sightline (cx+cy = 8.10)
+  cx: 2.00, cy: 6.10,   // on the TV's NE sightline (cx+cy = 8.10), ~2.0m from the screen (50" optimal)
   w: 2.10,              // seating width (along the wall it backs onto)
   d: 0.84,              // depth (toward the facing direction)
   h: 0.85,              // height (3D)
