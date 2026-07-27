@@ -11,6 +11,7 @@ import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar
 import Bar from './Bar'
 import Couch from './Couch'
 import CoffeeTable from './CoffeeTable'
+import Pendant from './Pendant'
 import Tv from './Tv'
 
 const SCALE = 95
@@ -383,6 +384,7 @@ export default function FloorPlan() {
         <Couch px={px} py={py} scale={SCALE} />
         <CoffeeTable px={px} py={py} scale={SCALE} />
         <Tv px={px} py={py} scale={SCALE} />
+        <Pendant px={px} py={py} scale={SCALE} />
         {/* Distance from the SW corner to the TV console's near face (along the 45° diagonal) */}
         {(() => {
           const brown = C.stud
@@ -474,6 +476,7 @@ export default function FloorPlan() {
 
         {/* Bar (replaces the dining table) */}
         <Bar px={px} py={py} scale={SCALE} />
+        <Pendant px={px} py={py} scale={SCALE} data={BAR} />
         {/* Bar dimensions: depth (x) × length (y) */}
         {(() => {
           const { cx, cy, w, d } = BAR

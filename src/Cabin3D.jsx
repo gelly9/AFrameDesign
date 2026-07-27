@@ -720,42 +720,58 @@ function LightSwitch({ pos, on, onToggle }) {
   )
 }
 
-// Modern single cone pendant over the dining table — matte-black shade on
-// a thin rod, warm bulb at the opening. Light follows the `on` flag.
-function Chandelier({ on }) {
-  const cx = BAR.cx, cy = BAR.cy
-  const canopyY = 2.53
-  const coneH = 0.24, coneR = 0.16
-  const coneBottom = 1.72
+// Nearest clear-bay center to y, so a pendant cord drops cleanly between
+// two cross joists rather than grazing one.
+function bayCenterNear(y) {
+  const ys = joistYs()
+  let best = y, bestD = Infinity
+  for (let i = 0; i < ys.length - 1; i++) {
+    const c = (ys[i] + ys[i + 1]) / 2
+    const d = Math.abs(c - y)
+    if (d < bestD) { bestD = d; best = c }
+  }
+  return best
+}
+
+// Matte-black cone pendant: canopy tucked up into the drywall bay, cord
+// dropping down BETWEEN two cross joists (cy is snapped to the nearest bay
+// center), warm bulb at the opening. Used for both the dining bar and the
+// coffee table. Light follows the `on` flag; coneBottom sets the drop.
+function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
+  const b1 = BEAMS.find(b => b.id === 'B1')
+  const joistBottom = STUD_HEIGHT + b1.height - 0.05      // 2.58 — lowest point of the joists
+  const soffit = joistBottom + 0.10                       // drywall underside (recessed up in the bay)
+  const y = bayCenterNear(cy)                             // drop the cord between two joists
+  const coneH = 0.23, coneR = 0.17
   const coneY = coneBottom + coneH / 2
-  const apexY = coneY + coneH / 2
-  const rodTop = canopyY - 0.02, rodBottom = apexY
-  const rodMid = (rodTop + rodBottom) / 2, rodLen = rodTop - rodBottom
+  const coneTop = coneBottom + coneH
+  const cordTop = soffit, cordBottom = coneTop
+  const cordMid = (cordTop + cordBottom) / 2, cordLen = cordTop - cordBottom
   const BLACK = '#1f1f1f'
   return (
     <group>
-      {/* ceiling canopy */}
-      <mesh position={[cx, canopyY, cy]}>
-        <cylinderGeometry args={[0.05, 0.05, 0.02, 24]} />
+      {/* canopy up in the drywall bay between the joists */}
+      <mesh position={[cx, soffit + 0.01, y]}>
+        <cylinderGeometry args={[0.055, 0.055, 0.02, 24]} />
         <meshStandardMaterial color={BLACK} roughness={0.4} metalness={0.6} />
       </mesh>
-      {/* rod */}
-      <mesh position={[cx, rodMid, cy]}>
-        <cylinderGeometry args={[0.006, 0.006, rodLen, 8]} />
-        <meshStandardMaterial color={BLACK} roughness={0.4} metalness={0.6} />
+      {/* cord dropping down from between the joists */}
+      <mesh position={[cx, cordMid, y]}>
+        <cylinderGeometry args={[0.006, 0.006, cordLen, 8]} />
+        <meshStandardMaterial color={BLACK} roughness={0.5} />
       </mesh>
       {/* cone shade (open at the wide bottom) */}
-      <mesh position={[cx, coneY, cy]} castShadow>
+      <mesh position={[cx, coneY, y]} castShadow>
         <coneGeometry args={[coneR, coneH, 32, 1, true]} />
-        <meshStandardMaterial color={BLACK} roughness={0.45} metalness={0.6} side={THREE.DoubleSide} />
+        <meshStandardMaterial color={BLACK} roughness={0.45} metalness={0.55} side={THREE.DoubleSide} />
       </mesh>
       {/* warm bulb at the opening */}
-      <mesh position={[cx, coneBottom + 0.05, cy]}>
+      <mesh position={[cx, coneBottom + 0.05, y]}>
         <sphereGeometry args={[0.05, 20, 20]} />
         <meshStandardMaterial color="#fff4dc"
           emissive={on ? '#ffd98a' : '#3a3a3a'} emissiveIntensity={on ? 2 : 0} toneMapped={false} />
       </mesh>
-      {on && <pointLight position={[cx, coneBottom, cy]} intensity={6} distance={5} decay={2} color="#ffe6b8" />}
+      {on && <pointLight position={[cx, coneBottom, y]} intensity={6} distance={5} decay={2} color="#ffe6b8" />}
     </group>
   )
 }
@@ -1126,7 +1142,8 @@ export default function Cabin3D() {
           <Kitchen3D />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
           <Bar3D />
-          {showRoof && <Chandelier on={diningOn} />}
+          {showRoof && <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />}
+          {showRoof && <JoistPendant on={lightsOn} cx={COFFEE.cx} cy={COFFEE.cy} coneBottom={1.50} />}
           <Couch3D />
           <CoffeeTable3D />
           <Tv3D />

@@ -185,7 +185,7 @@ export const DINING = {
 // pedestals, with round bar stools on one long side. Occupies the same
 // spot as DINING; the dining table stays defined but unused.
 export const BAR = {
-  cx: 4.70, cy: H_LEFT - 2.40,   // near stud S1, pulled back 10cm from it
+  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant (joist-bay center, y = 5.925)
   w: 0.60,             // depth (x)
   d: 1.60,             // length (y)
   h: 1.05,             // bar height
@@ -200,7 +200,7 @@ export const BAR = {
 // 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
 // toward the TV on the A-frame wall, so the view threads between S2/S3.
 export const COUCH = {
-  cx: 2.00, cy: 6.10,   // on the TV's NE sightline (cx+cy = 8.10), ~2.0m from the screen (50" optimal)
+  cx: 2.36, cy: 5.74,   // on the TV's NE sightline (cx+cy = 8.10), ~2.3m from the screen (55" relaxed, ~30°)
   w: 2.10,              // seating width (along the wall it backs onto)
   d: 0.84,              // depth (toward the facing direction)
   h: 0.85,              // height (3D)
@@ -211,7 +211,7 @@ export const COUCH = {
 // Small rectangular table on the TV↔couch sightline (cx+cy = 8.10),
 // ~0.40m in front of the couch, long axis parallel to the couch.
 export const COFFEE = {
-  cx: 1.28, cy: 6.82,   // on the sightline, centered in the gap between couch front and TV stand (~35cm each side)
+  cx: 1.56, cy: 6.54,   // on the sightline, ~45cm in front of the couch (reachable), ~56cm walkway to the TV
   w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
   d: 0.50,              // short axis (along the sightline)
   h: 0.40,              // table height
@@ -231,11 +231,11 @@ export const ARMCHAIR = {
 // Angled in the SW corner facing NE toward the couch. The diagonal
 // sightline is longer (more viewing distance) and clears all studs.
 export const TV = {
-  cx: 0.71, cy: 7.39,  // centered on the SW corner's 45° diagonal, near face 0.80m from the corner
+  cx: 0.85, cy: 7.25,  // centered on the SW corner's 45° diagonal, near face 1.00m from the corner
   consoleW: 1.40,      // length along the wall (sized to clear both walls at this distance)
   consoleD: 0.40,      // depth into the room
   consoleH: 0.50,
-  panelW: 1.10, panelH: 0.62, panelSill: 0.53,  // ~50" 16:9; sized so the corner-side top clears the 64° roof slope
+  panelW: 1.22, panelH: 0.69, panelSill: 0.55,  // ~55" 16:9; corner-side top clears the 64° roof slope with ~15cm to spare
   facing: 'northeast', // screen faces the couch along the diagonal
 }
 
