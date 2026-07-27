@@ -224,7 +224,7 @@ export const TV = {
   consoleW: 1.40,      // length along the wall (sized to clear both walls at this distance)
   consoleD: 0.40,      // depth into the room
   consoleH: 0.50,
-  panelW: 1.30, panelH: 0.80, panelSill: 0.65,
+  panelW: 1.10, panelH: 0.62, panelSill: 0.53,  // ~50" 16:9; sized so the corner-side top clears the 64° roof slope
   facing: 'northeast', // screen faces the couch along the diagonal
 }
 
