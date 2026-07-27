@@ -207,6 +207,17 @@ export const COUCH = {
   facing: 'southwest',  // faces the SW-corner TV along the diagonal
 }
 
+// ── Coffee table ──────────────────────────────────────────────────
+// Small rectangular table on the TV↔couch sightline (cx+cy = 8.10),
+// ~0.40m in front of the couch, long axis parallel to the couch.
+export const COFFEE = {
+  cx: 1.28, cy: 6.82,   // on the sightline, centered in the gap between couch front and TV stand (~35cm each side)
+  w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
+  d: 0.50,              // short axis (along the sightline)
+  h: 0.40,              // table height
+  facing: 'northeast',  // aligned with the 45° diagonal
+}
+
 // ── Armchair (single seat) ────────────────────────────────────────
 // SE of the couch and a little forward, facing the TV. Placed so the
 // sightline passes south of the couch and clear of the studs.

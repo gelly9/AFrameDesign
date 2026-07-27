@@ -16,8 +16,9 @@ import { kitchenUnitRects } from './Kitchen.jsx'
 import DiningTable3D from './DiningTable3D'   // kept for later; bar is used instead
 import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
+import CoffeeTable3D from './CoffeeTable3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, KITCHEN_RUN } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, KITCHEN_RUN } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -115,6 +116,7 @@ function blockedRects() {
     return [cx - xH, cy - yH, cx + xH, cy + yH]
   }
   rects.push(foot(COUCH.cx, COUCH.cy, COUCH.w, COUCH.d, COUCH.facing))
+  rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
   rects.push(foot(TV.cx, TV.cy, TV.consoleW, TV.consoleD, TV.facing))
   return rects
 }
@@ -1126,6 +1128,7 @@ export default function Cabin3D() {
           <Bar3D />
           {showRoof && <Chandelier on={diningOn} />}
           <Couch3D />
+          <CoffeeTable3D />
           <Tv3D />
           {showRoof && <Roof />}
           {!walk && <Person at={personAt} />}

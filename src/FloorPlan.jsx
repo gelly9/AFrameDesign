@@ -10,6 +10,7 @@ import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
 import Bar from './Bar'
 import Couch from './Couch'
+import CoffeeTable from './CoffeeTable'
 import Tv from './Tv'
 
 const SCALE = 95
@@ -380,6 +381,7 @@ export default function FloorPlan() {
 
         {/* Couch + TV */}
         <Couch px={px} py={py} scale={SCALE} />
+        <CoffeeTable px={px} py={py} scale={SCALE} />
         <Tv px={px} py={py} scale={SCALE} />
         {/* Distance from the SW corner to the TV console's near face (along the 45° diagonal) */}
         {(() => {
