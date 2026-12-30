@@ -446,6 +446,25 @@ export const NOOK_LIGHT  = {
 // Triple horizontal socket on the back wall, between the window and the corner,
 // 0.30m from the corner to its center.
 export const BACK_SOCKET = { x: W_TOP - 0.30, y: 0, fromFloor: TRIPLE.socketH, count: 3 }
+// Triple horizontal socket on the front wall behind the TV: hidden by the screen,
+// beside the router, 8cm of plug room above the cabinet top.
+export const TV_SOCKET = { x: 1.00, y: H_LEFT, fromFloor: 0.47, count: 3, turn: Math.PI }
+// Stair railing: slats on the open side, from the treads to the ceiling, and
+// an oak handrail along the wall. Two slats per tread leave 6cm between them.
+export const STAIR_RAIL = {
+  h: 0.90,                       // wall handrail over the treads' front edges, vertically
+  r: 0.0225, wallGap: 0.05,      // its radius and distance from the wall
+  y: STAIR_Y2 - 0.03,            // center line of the slats
+  slat: 0.04, header: 0.04,      // slat section; thickness of the board on top
+  startX: STAIR_X2 - 2 * STAIR.treadDepth,   // the two lowest treads (up to 0.54m) stay open
+}
+// Slat colors to compare in 3D, the first is the default. White was rejected.
+export const SLAT_OPTIONS = [
+  { name: 'Gray',  color: '#827e77' },     // warm, so it sits with the brown floor and oak
+  { name: 'Black', color: '#1e1e1e' },     // window frames, stair stringer, lamps
+  { name: 'Olive', color: '#7c8559' },     // the kitchen's green
+  { name: 'Oak',   color: '#c9a26a' },     // the treads
+]
 // Bathroom light switch, outside the bathroom on the door's handle side. Both
 // measures given, to the center; the bathroom itself is not modeled.
 export const BATH_SWITCH = {

@@ -5,7 +5,7 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -463,6 +463,12 @@ export default function FloorPlan() {
         })()}
         <Couch px={px} py={py} scale={SCALE} data={ARMCHAIR} />
         <Tv px={px} py={py} scale={SCALE} />
+        {/* Triple socket behind the TV; its label is outside the wall */}
+        {[-1, 0, 1].map(k => (
+          <circle key={k} cx={px(TV_SOCKET.x) + k * 8} cy={py(TV_SOCKET.y) - 6} r={3.2} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        ))}
+        <text x={px(0.70)} y={py(TV_SOCKET.y) + 30} textAnchor="middle" fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">3× SOCKET h={TV_SOCKET.fromFloor.toFixed(2)}</text>
         <Pendant px={px} py={py} scale={SCALE} />
         {/* TV cabinet: front width (at 45°) and its reach along the front wall */}
         {(() => {
@@ -552,6 +558,11 @@ export default function FloorPlan() {
               <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1}
                     fill="rgba(154,140,116,0.12)" stroke="#7a6a52" strokeWidth={1.5} />
               {treads}
+              {/* slats on the open side */}
+              <line x1={x1} y1={py(STAIR_RAIL.y)} x2={px(STAIR_RAIL.startX)} y2={py(STAIR_RAIL.y)} stroke="#8a5a2b" strokeWidth={3.5}
+                    strokeDasharray={`${STAIR_RAIL.slat * SCALE} ${(STAIR.treadDepth / 2 - STAIR_RAIL.slat) * SCALE}`} />
+              <text x={px(STAIR_RAIL.startX)} y={y2 + 12} textAnchor="end" fontSize={9} fontWeight={700} fill="#8a5a2b"
+                    fontFamily="'Helvetica Neue',Arial,sans-serif">SLATS TO CEILING</text>
               {/* Arrow along centerline (ascends toward the left) */}
               <line x1={x2 - 10} y1={cyMid} x2={x1 + 10} y2={cyMid}
                     stroke="#7a6a52" strokeWidth={1.5} markerEnd="url(#arrow-g)" />

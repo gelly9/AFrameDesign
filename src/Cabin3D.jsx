@@ -19,11 +19,12 @@ import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
+import StairRailing from './StairRailing'
 import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
 import { UpstairsModel, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -1031,6 +1032,7 @@ function walkClearUp(x, y) {
 function walkClear(x, y) {
   if (!insideRoomClear(x, y)) return false
   if (liningHeightAt(x) < 1.75) return false          // eye height 1.65 under the slope
+  if (x > STAIR_X1 - 0.1 && x < STAIR_RAIL.startX + 0.1 && Math.abs(y - STAIR_RAIL.y) < 0.15) return false   // stair railing
   for (const [x1, y1, x2, y2] of blockedRects()) {
     if (x1 === STAIR_X1 && y1 === STAIR_Y1 && x2 === STAIR_X2 && y2 === STAIR_Y2) continue
     const nx = Math.max(x1, Math.min(x, x2))
@@ -1183,6 +1185,8 @@ export default function Cabin3D() {
   const [showDims, setShowDims] = useState(false)
   const [tileIdx, setTileIdx] = useState(0)
   const tile = FLOOR_OPTIONS[tileIdx]
+  const [slatIdx, setSlatIdx] = useState(0)
+  const slat = SLAT_OPTIONS[slatIdx]
   const [showRoof, setShowRoof] = useState(false)
   const [showUp, setShowUp] = useState(false)
   const [walk, setWalk] = useState(false)
@@ -1269,6 +1273,7 @@ export default function Cabin3D() {
           {showRoof && <KitchenSpots on={lightsOn} showFixtures />}
           {showRoof && <StairLinkDrywall />}
           <Staircase />
+          <StairRailing color={slat.color} />
           <Kitchen3D />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
           <Bar3D />
@@ -1297,6 +1302,7 @@ export default function Cabin3D() {
                        rotation={[0, COUNTER_SOCKET.turn, 0]} />
           <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
           {showRoof && <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />}
+          <SocketPlate count={TV_SOCKET.count} position={[TV_SOCKET.x, TV_SOCKET.fromFloor, TV_SOCKET.y]} rotation={[0, TV_SOCKET.turn, 0]} />
           <SocketPlate count={BACK_SOCKET.count} position={[BACK_SOCKET.x, BACK_SOCKET.fromFloor, BACK_SOCKET.y]} />
           <SocketPlate count={STAIR_SOCKET.count} vertical position={[STAIR_SOCKET.x, STAIR_SOCKET.fromFloor, STAIR_SOCKET.y]} />
           <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
@@ -1380,6 +1386,22 @@ export default function Cabin3D() {
           <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, marginRight: 7,
                          verticalAlign: -1, background: tile.color, border: '1px solid rgba(255,255,255,0.4)' }} />
           Floor: {tile.name}
+        </button>
+        <button
+          onClick={() => setSlatIdx(i => (i + 1) % SLAT_OPTIONS.length)}
+          title="Switch stair slat color"
+          style={{
+            pointerEvents: 'auto',
+            padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+            border: '1px solid rgba(255,255,255,0.15)',
+            background: 'rgba(0,0,0,0.45)', color: '#cbd5e1',
+            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, marginRight: 7,
+                         verticalAlign: -1, background: slat.color, border: '1px solid rgba(255,255,255,0.4)' }} />
+          Slats: {slat.name}
         </button>
         <button
           onClick={() => setShowDims(d => !d)}
