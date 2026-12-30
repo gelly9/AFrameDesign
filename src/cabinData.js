@@ -5,10 +5,19 @@
 // ── Wall dimensions ───────────────────────────────────────────────
 export const W_TOP    = 3.30   // top (back) wall
 export const H_LEFT   = 8.10   // left wall (A-frame side, slopes down to floor in 3D)
-export const W_BOTTOM = 6.60   // bottom (front) wall
+export const W_BOTTOM = 6.72   // bottom (front) wall — re-measured
 export const H_RIGHT  = 5.00   // right outer wall
 export const STEP_Y   = H_LEFT - H_RIGHT   // 3.10m — inner step vertical
-export const STEP_W   = W_BOTTOM - W_TOP   // 3.30m — inner step horizontal
+export const STEP_W   = W_BOTTOM - W_TOP   // 3.42m — inner step horizontal (derived)
+
+// Tape-measured values that don't close against the total (W_BOTTOM).
+// The model uses the derived length; the views flag the difference in red.
+export const STEP_W_MEASURED         = 3.42  // confirmed; 3.30 + 3.42 = 6.72
+export const ENTRANCE_RIGHT_MEASURED = 1.35  // 1.41 + 3.94 + 1.35 = 6.70, not 6.72
+// Dimension label: plain when measured = modelled, "measured ≠ needed" otherwise.
+export const isOff = (measured, actual) => Math.abs(measured - actual) > 0.005
+export const measuredLabel = (measured, actual) =>
+  isOff(measured, actual) ? `${measured.toFixed(2)} ≠ ${actual.toFixed(2)}` : actual.toFixed(2)
 
 // ── 3D structure (will be tunable later) ──────────────────────────
 export const WALL_HEIGHT = 2.50  // straight vertical walls
@@ -65,8 +74,8 @@ export const WALL_SEGMENTS = [
 // ── Entrance (bottom wall) — A-frame glass facade, 4 panels + transom ─
 export const ENTRANCE = {
   wall: 'bottom',
-  fromLeft: 1.30,
-  width:    3.80,
+  fromLeft: 1.41,
+  width:    3.94,
   height:   2.10,
   glass:    true,
   cols:     4,
@@ -100,10 +109,10 @@ export const RIGHT_WINDOW = {
   sillHeight: 0.90,
 }
 
-// ── Window on top wall (1.10m from right, 0.70m wide, 1.60m tall) ──
+// ── Window on top wall (1.13m from right, 0.70m wide, 1.60m tall) ──
 export const TOP_WINDOW = {
   wall:      'top',
-  fromRight: 1.10,
+  fromRight: 1.13,
   width:     0.70,
   height:    1.60,
   sillHeight: 0.70,   // top sits 20cm below the 2.50m wall top
@@ -123,23 +132,23 @@ export const STUDS = [
 // ── Staircase ─────────────────────────────────────────────────────
 // 1.00m wide × 2.50m run, running horizontally. Starts low at the
 // terrace door (right end) and ascends to the LEFT. Sits against the
-// inner step wall (top edge at y = STEP_Y); right edge 1m from right wall.
+// inner step wall (top edge at y = STEP_Y); right edge 1.30m from right wall.
 export const STAIR = {
   width: 1.00,                       // extent across travel (y)
   run:   2.50,                       // extent along travel (x)
-  gapFromRightWall: 1.00,            // right edge offset left of W_BOTTOM
+  gapFromRightWall: 1.30,            // right edge offset left of W_BOTTOM
   treadDepth: 0.25,                  // tread spacing
   ascend: 'left',                    // rises toward the left (door is on the right)
 }
 // Derived footprint (plan coords)
-export const STAIR_X2 = W_BOTTOM - STAIR.gapFromRightWall               // 5.60 (right)
-export const STAIR_X1 = STAIR_X2 - STAIR.run                            // 3.10 (left)
+export const STAIR_X2 = W_BOTTOM - STAIR.gapFromRightWall               // 5.42 (right)
+export const STAIR_X1 = STAIR_X2 - STAIR.run                            // 2.92 (left)
 export const STAIR_Y1 = STEP_Y                                         // 3.10 (against inner wall)
 export const STAIR_Y2 = STAIR_Y1 + STAIR.width                          // 4.40 (bottom)
 
 // ── Kitchen run ───────────────────────────────────────────────────
 // A single 3.20m straight run along the RIGHT wall, starting at the
-// bottom (6.60m) wall and running up (north). Counter depth 0.60m.
+// bottom (6.72m) wall and running up (north). Counter depth 0.60m.
 // Unit 01 is at the bottom; 06 (fridge) at the top. Widths in meters.
 export const KITCHEN = {
   wall:   'right',    // runs along x = W_BOTTOM
@@ -242,7 +251,7 @@ export const TV = {
 // ── Tie beams ─────────────────────────────────────────────────────
 // 20×20cm beams sitting on top of the studs, running front-to-back.
 // B1 spans the full depth over the x=1.20 studs (S2, S3); B2 spans from
-// the inner step wall to the front over the single x=5.40 stud (S1).
+// the inner step wall to the front over the single x≈5.45 stud (S1).
 // 20cm tall × 15cm wide section.
 export const BEAMS = [
   { id: 'B1', x: 1.20 + STUD_SIZE / 2,            width: 0.15, height: 0.20, y1: 0,      y2: H_LEFT },

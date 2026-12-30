@@ -2,6 +2,7 @@ import {
   W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W,
   ROOM_POLYGON,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
+  STEP_W_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
   WALL_THICK, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV,
@@ -22,6 +23,7 @@ const BAND   = WALL_THICK * SCALE      // visible wall thickness (px)
 
 const ENT_LEFT  = ENTRANCE.fromLeft
 const ENT_WIDTH = ENTRANCE.width
+const ENT_RIGHT = W_BOTTOM - ENT_LEFT - ENT_WIDTH
 const TDOOR_WIDTH = TERRACE_DOOR.width
 const TDOOR_TOP   = STEP_Y + TERRACE_DOOR.fromTop   // door starts this far below inner step wall
 const TDOOR_BOT   = TDOOR_TOP + TDOOR_WIDTH
@@ -72,6 +74,7 @@ const C = {
   wall:    '#374151',  // dark gray — structural wall dims
   opening: '#3a7ca5',  // blue — door & window dims
   stud:    '#8b6f47',  // warm brown — stud dims
+  bad:     '#dc2626',  // red — measurement that doesn't close
   helper:  '#b0b8c4',  // extension lines
   beam:    '#b58a52',  // beams (overhead, dashed)
   furn:    '#7c8559',  // furniture accent
@@ -96,18 +99,21 @@ function Grid() {
   )
 }
 
+const markerId = color => ({ [C.wall]: 'g', [C.opening]: 'b', [C.bad]: 'x' }[color] ?? 'r')
+
 function HDim({ x1m, x2m, ym, label, above = true, gap = 32, color = C.wall }) {
   const sign = above ? -1 : 1
   const yL   = py(ym) + sign * gap
   const x1   = px(x1m), x2 = px(x2m), mx = (x1 + x2) / 2
+  const tw   = Math.max(52, label.length * 7 + 8)
   return (
     <g>
       <line x1={x1} y1={py(ym)} x2={x1} y2={yL} stroke={C.helper} strokeWidth={0.8} />
       <line x1={x2} y1={py(ym)} x2={x2} y2={yL} stroke={C.helper} strokeWidth={0.8} />
       <line x1={x1} y1={yL} x2={x2} y2={yL} stroke={color} strokeWidth={1.1}
-            markerStart={`url(#arrowEnd-${color === C.wall ? 'g' : color === C.opening ? 'b' : 'r'})`}
-            markerEnd={`url(#arrow-${color === C.wall ? 'g' : color === C.opening ? 'b' : 'r'})`} />
-      <rect x={mx - 26} y={yL + (above ? -17 : 3)} width={52} height={15}
+            markerStart={`url(#arrowEnd-${markerId(color)})`}
+            markerEnd={`url(#arrow-${markerId(color)})`} />
+      <rect x={mx - tw / 2} y={yL + (above ? -17 : 3)} width={tw} height={15}
             fill="#fff" rx={2} />
       <text x={mx} y={yL + (above ? -5 : 13)} textAnchor="middle"
             fontSize={12} fill={color} fontWeight={500}
@@ -126,8 +132,8 @@ function VDim({ xm, y1m, y2m, label, side = 'right', gap = 40, color = C.wall })
       <line x1={px(xm)} y1={y1} x2={xL} y2={y1} stroke={C.helper} strokeWidth={0.8} />
       <line x1={px(xm)} y1={y2} x2={xL} y2={y2} stroke={C.helper} strokeWidth={0.8} />
       <line x1={xL} y1={y1} x2={xL} y2={y2} stroke={color} strokeWidth={1.1}
-            markerStart={`url(#arrowEnd-${color === C.wall ? 'g' : color === C.opening ? 'b' : 'r'})`}
-            markerEnd={`url(#arrow-${color === C.wall ? 'g' : color === C.opening ? 'b' : 'r'})`} />
+            markerStart={`url(#arrowEnd-${markerId(color)})`}
+            markerEnd={`url(#arrow-${markerId(color)})`} />
       <rect x={xL + (side === 'right' ? 3 : -tw - 3)} y={my - 8} width={tw} height={16}
             fill="#fff" rx={2} />
       <text x={xL + (side === 'right' ? tw / 2 + 3 : -tw / 2 - 3)} y={my + 5}
@@ -223,6 +229,7 @@ function ArrowMarkers() {
         { id: 'g', color: C.wall },
         { id: 'b', color: C.opening },
         { id: 'r', color: C.stud },
+        { id: 'x', color: C.bad },
       ].map(({ id, color }) => (
         <g key={id}>
           <marker id={`arrow-${id}`} markerWidth="10" markerHeight="10" refX="5" refY="3"
@@ -517,7 +524,7 @@ export default function FloorPlan() {
           )
         })()}
         {/* Staircase dims: 1m gap to right wall + 1m width */}
-        <HDim x1m={STAIR_X2} x2m={W_BOTTOM} ym={STAIR_Y1 + STAIR.width / 2} label="1.00 m" above color="#7a6a52" gap={26} />
+        <HDim x1m={STAIR_X2} x2m={W_BOTTOM} ym={STAIR_Y1 + STAIR.width / 2} label={`${STAIR.gapFromRightWall.toFixed(2)} m`} above color="#7a6a52" gap={26} />
         <VDim xm={STAIR_X1} y1m={STAIR_Y1} y2m={STAIR_Y2} label="1.00 m" side="left" gap={40} color="#7a6a52" />
 
         {/* Tie beams above the studs (overhead → subtle dashed centerline) */}
@@ -534,18 +541,20 @@ export default function FloorPlan() {
         <HDim x1m={0} x2m={W_TOP}    ym={0}      label="3.30 m" above gap={48} />
         <VDim xm={0}  y1m={0} y2m={H_LEFT}       label="8.10 m" side="left"  gap={70} />
         <VDim xm={W_TOP} y1m={0} y2m={STEP_Y}    label="3.10 m" side="right" gap={46} />
-        <HDim x1m={W_TOP} x2m={W_BOTTOM} ym={STEP_Y} label="3.30 m" above gap={76} />
-        <HDim x1m={0} x2m={W_BOTTOM}             ym={H_LEFT} label="6.60 m" above={false} gap={120} />
+        <HDim x1m={W_TOP} x2m={W_BOTTOM} ym={STEP_Y} label={`${measuredLabel(STEP_W_MEASURED, STEP_W)} m`} above gap={76}
+              color={isOff(STEP_W_MEASURED, STEP_W) ? C.bad : C.wall} />
+        <HDim x1m={0} x2m={W_BOTTOM}             ym={H_LEFT} label={`${W_BOTTOM.toFixed(2)} m`} above={false} gap={120} />
         <VDim xm={W_BOTTOM} y1m={STEP_Y} y2m={H_LEFT}    label="5.00 m" side="right" gap={155} />
 
         {/* ── Opening dimensions (blue) ── */}
         {/* Top wall window */}
         <HDim x1m={WIN2_X1} x2m={WIN2_X2}   ym={0} label={`${WIN2_WIDTH.toFixed(2)} m`} above gap={86} color={C.opening} />
-        <HDim x1m={WIN2_X2} x2m={W_TOP}     ym={0} label="1.10 m" above gap={86} color={C.opening} />
+        <HDim x1m={WIN2_X2} x2m={W_TOP}     ym={0} label={`${TOP_WINDOW.fromRight.toFixed(2)} m`} above gap={86} color={C.opening} />
         {/* Entrance segments */}
-        <HDim x1m={0} x2m={ENT_LEFT}                  ym={H_LEFT} label="1.30 m" above={false} gap={62} color={C.opening} />
-        <HDim x1m={ENT_LEFT} x2m={ENT_LEFT + ENT_WIDTH} ym={H_LEFT} label="3.80 m" above={false} gap={62} color={C.opening} />
-        <HDim x1m={ENT_LEFT + ENT_WIDTH} x2m={W_BOTTOM} ym={H_LEFT} label="1.40 m" above={false} gap={62} color={C.opening} />
+        <HDim x1m={0} x2m={ENT_LEFT}                  ym={H_LEFT} label={`${ENT_LEFT.toFixed(2)} m`} above={false} gap={62} color={C.opening} />
+        <HDim x1m={ENT_LEFT} x2m={ENT_LEFT + ENT_WIDTH} ym={H_LEFT} label={`${ENT_WIDTH.toFixed(2)} m`} above={false} gap={62} color={C.opening} />
+        <HDim x1m={ENT_LEFT + ENT_WIDTH} x2m={W_BOTTOM} ym={H_LEFT} label={`${measuredLabel(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT)} m`} above={false} gap={62}
+              color={isOff(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT) ? C.bad : C.opening} />
         {/* Bathroom door dims */}
         <VDim xm={W_TOP} y1m={BDOOR_Y1} y2m={BDOOR_Y2} label="0.80 m" side="right" gap={92} color={C.opening} />
         <VDim xm={W_TOP} y1m={BDOOR_Y2} y2m={STEP_Y}   label="0.80 m" side="right" gap={92} color={C.opening} />

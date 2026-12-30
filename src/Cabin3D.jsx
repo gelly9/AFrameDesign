@@ -3,7 +3,7 @@ import { OrbitControls, PointerLockControls, Grid, Environment, Line, Text } fro
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
-  W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y,
+  W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W, STEP_W_MEASURED, isOff, measuredLabel,
   WALL_HEIGHT, WALL_THICK,
   ROOM_POLYGON, WALL_SEGMENTS,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
@@ -626,7 +626,7 @@ function StairLinkDrywall() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const b2 = BEAMS.find(b => b.id === 'B2')
   const xW = b1.x - JOIST.width / 2                    // joist west end (1.20)
-  const xE = b2.x + JOIST.width / 2                    // joist east end (5.40)
+  const xE = b2.x + JOIST.width / 2                    // joist east end
   const thick = 0.025
   const joistBottom = STUD_HEIGHT + b1.height - 0.05   // 2.58
   const cyRecess = joistBottom + 0.10 + thick / 2      // flush with the recessed drywall
@@ -781,14 +781,15 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
 // and the length label. Drawn flat on the floor so it reads from above.
 const DIMS = [
   { p: [0, 0],        q: [0, H_LEFT],        off: [-0.55, 0],  label: '8.10' },
-  { p: [0, H_LEFT],   q: [W_BOTTOM, H_LEFT], off: [0, 0.55],   label: '6.60' },
+  { p: [0, H_LEFT],   q: [W_BOTTOM, H_LEFT], off: [0, 0.55],   label: W_BOTTOM.toFixed(2) },
   { p: [0, 0],        q: [W_TOP, 0],         off: [0, -0.55],  label: '3.30' },
   { p: [W_BOTTOM, STEP_Y], q: [W_BOTTOM, H_LEFT], off: [0.55, 0], label: '5.00' },
   { p: [W_TOP, 0],    q: [W_TOP, STEP_Y],    off: [0.45, 0],   label: '3.10' },
-  { p: [W_TOP, STEP_Y], q: [W_BOTTOM, STEP_Y], off: [0, -0.45], label: '3.30' },
+  { p: [W_TOP, STEP_Y], q: [W_BOTTOM, STEP_Y], off: [0, -0.45], label: measuredLabel(STEP_W_MEASURED, STEP_W), bad: isOff(STEP_W_MEASURED, STEP_W) },
 ]
 
-function Dim({ p, q, off, label }) {
+function Dim({ p, q, off, label, bad = false }) {
+  const lineColor = bad ? '#ef4444' : '#e2b84a'
   const y = 0.04
   const a = [p[0] + off[0], y, p[1] + off[1]]
   const b = [q[0] + off[0], y, q[1] + off[1]]
@@ -804,11 +805,11 @@ function Dim({ p, q, off, label }) {
     : [[b[0], y, b[2] - tick], [b[0], y, b[2] + tick]]
   return (
     <group>
-      <Line points={[a, b]} color="#e2b84a" lineWidth={1.5} />
-      <Line points={tA} color="#e2b84a" lineWidth={1.5} />
-      <Line points={tB} color="#e2b84a" lineWidth={1.5} />
+      <Line points={[a, b]} color={lineColor} lineWidth={1.5} />
+      <Line points={tA} color={lineColor} lineWidth={1.5} />
+      <Line points={tB} color={lineColor} lineWidth={1.5} />
       <Text position={mid} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.28}
-            color="#f0d480" anchorX="center" anchorY="middle"
+            color={bad ? '#ff6b6b' : '#f0d480'} anchorX="center" anchorY="middle"
             outlineWidth={0.012} outlineColor="#1a1f2a">
         {label}
       </Text>
