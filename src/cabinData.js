@@ -403,20 +403,36 @@ export const UPSTAIRS = {
 }
 // Brown plank parquet in the rooms and the hall, laid toward the glazing.
 export const UP_PARQUET = { w: 0.18, l: 2.00, color: '#80593a', joint: '#3b2616' }
+// Double wall sockets, one per room, on the 1.80m side of the partition.
+export const UP_SOCKET = {
+  fromFloor: 0.35,           // center, given
+  fromDoor: 0.20,            // center from the door opening, given
+  w: 0.081, h: 0.152,        // vertical double frame, black, two outlets 71mm apart
+}
+// Light switches, one per room, straight above the sockets (the door's handle side).
+// A third one, for the hall light, is on the hall side of the back room's wall,
+// same height and distance from the door, at the top of the stairs.
+export const UP_SWITCH = { fromFloor: 1.10, size: 0.081 }
+// Ceiling lights: one in the middle of each room and of the hall, under the ridge.
+export const UP_LIGHT = { d: 0.30, h: 0.045 }
+// Room doors: open into the rooms, hinged on the 1.17m (radiator) side. The slope
+// allows a 2.00m leaf ~90° there (~86° at 58° pitch), so a floor stop is needed;
+// at 90° the leaf stands just beside the radiator.
+export const UP_DOOR = { open: 90, t: 0.04, frame: 0.03 }
 // Platform beds against the glazing, wall to wall, head at the glass. The back
 // room's platform is shallower to leave 0.88m in front of the door.
 export const UP_BED = {
-  w: 1.60, l: 2.00, t: 0.20, // mattress
+  w: 1.80, l: 2.00, t: 0.20, // mattress
   h: 0.30, top: 0.35,        // platform / top of the mattress: sunk 15cm, 5cm proud
   gap: 0.08,                 // off the glazing: clears the post, lets air pass
   depth: { back: 2.12, front: 2.30 },
   // natural oak boards: lighter than the parquet, matches the post and door frames
   wood: { w: 0.24, l: 2.40, color: '#c9a273', joint: '#8a6a45' },
   // Reading lamps standing on the platform beside the pillows
-  lamp: { x: 1.04, y: 0.40 },        // from the center line / the glazing
+  lamp: { x: 1.12, y: 0.40 },        // from the center line / the glazing
   // Bedding drawers on both sides of the mattress, pulled out from the front.
   // Their length is limited by the free floor (0.78m at the back room's radiator).
-  drawer: { x1: 0.93, x2: 1.73, h: 0.23, len: { back: 0.75, front: 1.20 } },   // x from the center line
+  drawer: { x1: 1.03, x2: 1.73, h: 0.23, len: { back: 0.75, front: 1.20 } },   // x from the center line
 }
 // Upright radiators, one per room, on the partition's 1.17m piece beside the
 // door. The slope limits the height there: the outer top corner clears it by 4cm.

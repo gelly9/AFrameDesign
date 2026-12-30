@@ -19,7 +19,7 @@ import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
-import { UpstairsModel } from './Upstairs'
+import { UpstairsModel, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
 import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
@@ -1130,6 +1130,8 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
       camera.getWorldDirection(dir)
       let best = null, bestDot = 0.9
       for (const s of switches) {
+        // two switches sit back to back: only the one on this side of the wall counts
+        if (s.out && (camera.position.z + cy - s.pos[2]) * s.out < 0) continue
         const toSw = new THREE.Vector3(s.pos[0] - cx, s.pos[1], s.pos[2] - cy).sub(camera.position)
         if (toSw.length() < 2.6) {
           const d = dir.dot(toSw.normalize())
@@ -1208,10 +1210,12 @@ export default function Cabin3D() {
   const [diningOn, setDiningOn] = useState(true)
   const toggleLights = useCallback(() => setLightsOn(v => !v), [])
   const toggleDining = useCallback(() => setDiningOn(v => !v), [])
+  const [upLights, toggleUpLight] = useUpLights()
   const switches = useMemo(() => [
     { pos: SWITCH_KITCHEN, toggle: toggleLights },
     { pos: SWITCH_DINING,  toggle: toggleDining },
-  ], [toggleLights, toggleDining])
+    ...UP_SWITCHES.map(s => ({ ...s, toggle: () => toggleUpLight(s.id) })),
+  ], [toggleLights, toggleDining, toggleUpLight])
   const [personAt, setPersonAt] = useState([2.4, 4.0])
   const walkInput = useRef({})
   const isTouch = useMemo(() => typeof window !== 'undefined' &&
@@ -1288,7 +1292,7 @@ export default function Cabin3D() {
           <Tv3D />
           {showRoof && <Roof />}
           {(showUp || walk) && (
-            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} /></group>
+            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
           )}
           {!walk && <Person at={personAt} />}
           {showDims && <Dimensions />}

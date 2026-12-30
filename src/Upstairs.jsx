@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, JOIST_BOTTOM } from './cabinData.js'
+import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM } from './cabinData.js'
 import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
 import { parquetTexture } from './floorTiles'
@@ -57,8 +57,8 @@ function Plan() {
   for (let x = HALL_X2 + 0.2; x < U.x2; x += 0.2)
     treads.push(<line key={x} x1={px(x)} y1={py(U.hall.y1)} x2={px(x)} y2={py(U.hall.y2)} stroke="#8b7a63" />)
   const cx = px(RIDGE_X)
-  const Room = ({ r, name }) => (
-    <text x={cx} y={py((r.y1 + r.y2) / 2)} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1a1a2e">
+  const Room = ({ r, name, dy }) => (          // dy keeps the name clear of the light symbol
+    <text x={cx} y={py((r.y1 + r.y2) / 2) + dy} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1a1a2e">
       {name}<tspan x={cx} dy={18} fontSize={12} fontWeight={500} fill="#6b7280">{area(r)} m² at floor level</tspan>
     </text>
   )
@@ -70,6 +70,17 @@ function Plan() {
   return (
     <svg viewBox={`0 0 ${W + 190} ${H + 130}`} width="100%" style={{ display: 'block' }} fontFamily={FONT}>
       <rect x={px(U.x1)} y={py(Y1)} width={W} height={H} fill="#efebe0" />
+      {/* room doors: leaf at its drawn opening, and the swing */}
+      {[[U.back.y2, -1, U.back.doorW], [U.front.y1, 1, U.front.doorW]].map(([y, d, w]) => {
+        const a = DOOR.open * Math.PI / 180, hx = DOOR_X1
+        const tx = px(hx + w * Math.cos(a)), ty = py(y + d * w * Math.sin(a))
+        return (
+          <g key={y} stroke={BLUE} fill="none">
+            <path d={`M ${px(DOOR_X1 + w)} ${py(y)} A ${w * S} ${w * S} 0 0 ${d > 0 ? 1 : 0} ${tx} ${ty}`} strokeDasharray="4 3" />
+            <line x1={px(hx)} y1={py(y)} x2={tx} y2={ty} strokeWidth={3} />
+          </g>
+        )
+      })}
       {/* platform beds: platform, mattress, pillows */}
       {[[Y1, 1, BED.depth.back, BED.drawer.len.back], [Y2, -1, BED.depth.front, BED.drawer.len.front]].map(([y, d, depth, len]) => {
         const box = (x, w, a, b, props) => (
@@ -88,7 +99,7 @@ function Plan() {
             {[-1, 1].map(k => (
               <circle key={k} cx={px(RIDGE_X + k * BED.lamp.x)} cy={py(y + d * BED.lamp.y)} r={5.5} fill="#ffd98a" stroke={INK} strokeWidth={1.4} />
             ))}
-            {[-0.71, 0.06].map(o => <g key={o}>{box(RIDGE_X + o, 0.65, BED.gap + 0.06, BED.gap + 0.46, { fill: '#fff', stroke: '#b9ad98', rx: 5 })}</g>)}
+            {[0.05 - BED.w / 2, 0.05].map(o => <g key={o}>{box(RIDGE_X + o, BED.w / 2 - 0.10, BED.gap + 0.06, BED.gap + 0.46, { fill: '#fff', stroke: '#b9ad98', rx: 5 })}</g>)}
             <text x={cx} y={py(y + d * 0.75) + 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="#8b7a63">BED {BED.w.toFixed(2)} × {BED.l.toFixed(2)}</text>
           </g>
         )
@@ -125,8 +136,28 @@ function Plan() {
           <text x={px(RIDGE_X)} y={py(y + AC.d / 2) + 3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">AC</text>
         </g>
       ))}
-      <Room r={U.back} name="BACK ROOM" />
-      <Room r={U.front} name="FRONT ROOM" />
+      {/* ceiling lights */}
+      {LIGHTS.map(({ id, y }) => (
+        <g key={id} stroke="#c0392b" strokeWidth={1.4}>
+          <circle cx={px(RIDGE_X)} cy={py(y)} r={7} fill="#fff3c9" />
+          <path d={`M ${px(RIDGE_X) - 5} ${py(y) - 5} l 10 10 m 0 -10 l -10 10`} />
+        </g>
+      ))}
+      {/* hall light switch */}
+      <rect x={px(DOOR_X1 + U.back.doorW + SOCK.fromDoor) - 4} y={py(U.hall.y1) + 2} width={8} height={8} fill="#fff" stroke="#c0392b" strokeWidth={1.5} />
+      <text x={px(DOOR_X1 + U.back.doorW + SOCK.fromDoor) + 9} y={py(U.hall.y1) + 10} fontSize={8.5} fontWeight={600} fill="#c0392b">hall switch h={SWITCH.fromFloor.toFixed(2)}</text>
+      {/* double wall sockets, drawn over the AC above them */}
+      {[[U.back.y2, -1, U.back.doorW], [U.front.y1, 1, U.front.doorW]].map(([y, d, w]) => {
+        const x = px(DOOR_X1 + w + SOCK.fromDoor)
+        return (
+          <g key={y}>
+            {[-5, 5].map(o => <circle key={o} cx={x + o} cy={py(y) + d * 6} r={4} fill="#fff" stroke="#c0392b" strokeWidth={1.5} />)}
+            <text x={x + 14} y={py(y) + d * 6 + 3} fontSize={8.5} fontWeight={600} fill="#c0392b">2× h={SOCK.fromFloor.toFixed(2)} · switch h={SWITCH.fromFloor.toFixed(2)}</text>
+          </g>
+        )
+      })}
+      <Room r={U.back} name="BACK ROOM" dy={-30} />
+      <Room r={U.front} name="FRONT ROOM" dy={24} />
       <Dim a={U.x1} b={U.x2} at={py(Y1) - 20} label={`${U.width.toFixed(2)} m`} />
       {pieces(U.back, py(U.back.y2) - 30)}
       {pieces(U.front, py(U.front.y1) + 30)}
@@ -308,6 +339,105 @@ function StairwellTrim() {
 }
 
 // Pine frame lining a doorway in a partition that starts at plan y.
+// The three ceiling lights, each with the wall face its switch is on.
+const LIGHTS = [
+  { id: 'back',  y: (U.back.y1 + U.back.y2) / 2,   sw: { y: U.back.y2, out: -1, doorW: U.back.doorW } },
+  { id: 'hall',  y: (U.hall.y1 + U.hall.y2) / 2,   sw: { y: U.hall.y1, out: 1, doorW: U.back.doorW } },
+  { id: 'front', y: (U.front.y1 + U.front.y2) / 2, sw: { y: U.front.y1, out: 1, doorW: U.front.doorW } },
+]
+
+// Switch positions for walk mode (plan x, height above the ground floor, plan y).
+export const UP_SWITCHES = LIGHTS.map(({ id, sw }) => ({
+  id, out: sw.out, pos: [DOOR_X1 + sw.doorW + SOCK.fromDoor, UP_FLOOR + SWITCH.fromFloor, sw.y],
+}))
+
+export function useUpLights() {
+  const [lights, setLights] = useState({ back: true, hall: true, front: true })
+  const toggle = useCallback(id => setLights(l => ({ ...l, [id]: !l[id] })), [])
+  return [lights, toggle]
+}
+
+// Flat black ceiling light with an opal disc.
+function CeilingLight({ y, on }) {
+  const r = LIGHT.d / 2
+  return (
+    <group position={[RIDGE_X, UP_CEILING, y]}>
+      <mesh position={[0, -LIGHT.h / 2, 0]}>
+        <cylinderGeometry args={[r, r, LIGHT.h, 56]} />
+        <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, -LIGHT.h - 0.002, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[r - 0.012, 56]} />
+        <meshStandardMaterial color="#fff6e6" emissive="#ffe3b8" emissiveIntensity={on ? 1.3 : 0} toneMapped={!on} />
+      </mesh>
+      <pointLight position={[0, -0.25, 0]} intensity={on ? 3.5 : 0} distance={3.6} decay={2} color="#ffe2b8" />
+    </group>
+  )
+}
+
+// Vertical double wall socket, black. `y` is the room face of the partition, `out` points into the room.
+function WallSocket({ y, out, doorW }) {
+  return (
+    <group position={[DOOR_X1 + doorW + SOCK.fromDoor, SOCK.fromFloor, y]} rotation={[0, out > 0 ? 0 : Math.PI, 0]}>
+      <mesh position={[0, 0, 0.005]} castShadow>
+        <boxGeometry args={[SOCK.w, SOCK.h, 0.01]} />
+        <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
+      </mesh>
+      {[-1, 1].map(k => (
+        <group key={k} position={[0, k * 0.0355, 0.0105]}>
+          <mesh><ringGeometry args={[0.0195, 0.022, 40]} /><meshStandardMaterial color="#5a5d60" /></mesh>
+          <mesh><circleGeometry args={[0.0195, 40]} /><meshStandardMaterial color="#0d0d0d" roughness={0.7} /></mesh>
+          {[-1, 1].map(p => (
+            <mesh key={p} position={[p * 0.0095, 0, 0.0005]}><circleGeometry args={[0.0028, 20]} /><meshStandardMaterial color="#8a8d90" /></mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  )
+}
+
+// Black light switch above the socket; same coordinates as WallSocket.
+function WallSwitch({ y, out, doorW, on, onToggle }) {
+  const a = SWITCH.size
+  // while the pointer is locked (walk mode) the aimed switch is used instead
+  const click = e => { if (e.delta < 5 && !document.pointerLockElement) { e.stopPropagation(); onToggle() } }
+  return (
+    <group position={[DOOR_X1 + doorW + SOCK.fromDoor, SWITCH.fromFloor, y]} rotation={[0, out > 0 ? 0 : Math.PI, 0]} onClick={click}>
+      <mesh position={[0, 0, 0.005]} castShadow>
+        <boxGeometry args={[a, a, 0.01]} />
+        <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0, 0.012]} rotation={[on ? 0.07 : -0.07, 0, 0]}>
+        <boxGeometry args={[a - 0.024, a - 0.024, 0.007]} />
+        <TrueColorMaterial color="#2c2c2c" roughness={0.45} />
+      </mesh>
+    </group>
+  )
+}
+
+// Room door, hinged on the radiator side. `y` is the room face of the
+// partition, `out` points into the room (±1). Click to open or close.
+function DoorLeaf({ y, out, doorW }) {
+  const [open, setOpen] = useState(true)
+  const w = doorW - 2 * DOOR.frame - 0.006, h = U.doorH - DOOR.frame - 0.01
+  const toggle = e => { if (e.delta < 5) { e.stopPropagation(); setOpen(o => !o) } }
+  return (
+    <group position={[DOOR_X1 + DOOR.frame, 0, y + out * 0.015]}
+           rotation={[0, open ? -out * DOOR.open * Math.PI / 180 : 0, 0]} onClick={toggle}>
+      <mesh position={[w / 2, h / 2 + 0.006, -out * DOOR.t / 2]} castShadow receiveShadow>
+        <boxGeometry args={[w, h, DOOR.t]} />
+        <TrueColorMaterial color="#c08a52" roughness={0.7} />
+      </mesh>
+      {[0.03, -DOOR.t - 0.03].map(z => (
+        <mesh key={z} position={[w - 0.11, 1.02, out * z]}>
+          <boxGeometry args={[0.13, 0.016, 0.016]} />
+          <meshStandardMaterial color="#1a1a1a" roughness={0.5} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function DoorFrame({ y, doorW, wall }) {
   const t = 0.03, d = wall + 0.03, z = y + wall / 2, x2 = DOOR_X1 + doorW
   const box = (x, h, w, hh) => (
@@ -324,7 +454,7 @@ function DoorFrame({ y, doorW, wall }) {
 }
 
 // The upper floor in plan coords, standing on y = 0.
-export function UpstairsModel({ solid = false, slopes = true }) {
+export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLight }) {
   const o = solid ? 1 : 0.35
   return (
     <group>
@@ -340,6 +470,16 @@ export function UpstairsModel({ solid = false, slopes = true }) {
       <AirCon y={U.front.y1} out={1} />
       <Radiator y={U.back.y2} out={-1} />
       <Radiator y={U.front.y1} out={1} />
+      <WallSocket y={U.back.y2} out={-1} doorW={U.back.doorW} />
+      <WallSocket y={U.front.y1} out={1} doorW={U.front.doorW} />
+      {LIGHTS.map(({ id, y, sw }) => (
+        <group key={id}>
+          <CeilingLight y={y} on={lights[id]} />
+          <WallSwitch {...sw} on={lights[id]} onToggle={() => onToggleLight(id)} />
+        </group>
+      ))}
+      <DoorLeaf y={U.back.y2} out={-1} doorW={U.back.doorW} />
+      <DoorLeaf y={U.front.y1} out={1} doorW={U.front.doorW} />
       <DoorFrame y={U.back.y2} doorW={U.back.doorW} wall={U.back.wall} />
       <DoorFrame y={U.hall.y2} doorW={U.front.doorW} wall={U.front.wall} />
       {slopes && <><Slope side={-1} opacity={o} /><Slope side={1} opacity={o} /><FlatCeiling opacity={o} /></>}
@@ -348,10 +488,11 @@ export function UpstairsModel({ solid = false, slopes = true }) {
 }
 
 function Scene({ roof }) {
+  const [lights, toggleLight] = useUpLights()
   const zMid = (U.hall.y1 + U.hall.y2) / 2, hallW = U.hall.y2 - U.hall.y1
   return (
     <group position={[-RIDGE_X, 0, -MID]}>
-      <UpstairsModel slopes={roof} />
+      <UpstairsModel slopes={roof} lights={lights} onToggleLight={toggleLight} />
       {/* top of the stairs, schematic */}
       {Array.from({ length: 7 }, (_, i) => (
         <mesh key={i} position={[HALL_X2 + 0.1 + i * 0.2, -0.27 * (i + 1), zMid]} castShadow>
@@ -373,7 +514,7 @@ export default function Upstairs() {
   return (
     <div style={{ padding: 24, fontFamily: FONT }}>
       <h1 style={{ margin: '0 0 4px', fontSize: 24, color: '#1a1a2e' }}>Upstairs</h1>
-      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back. Click a drawer under a bed to pull it out, or a reading lamp to turn it (book, wall, off).</p>
+      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back. Click a door, drawer or light switch to use it, or a reading lamp to turn it (book, wall, off).</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}><Plan /></div>
         <div style={{ height: '80vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>

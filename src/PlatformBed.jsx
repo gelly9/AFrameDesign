@@ -40,56 +40,49 @@ function Drawer({ s, front, len }) {
   )
 }
 
-// Adjustable reading lamp: stone base, slim brass stem and arm with ball
-// joints, black dome head. Clicking steps through where it points: at the book,
-// at the sloped wall (soft ambient light), off. Local x runs away from the bed,
-// z from the glazing into the room.
+// Matte black gooseneck reading lamp: round base with a push button, flexible
+// neck, slim cylinder spot. Clicking steps through where it points: at the
+// book, at the sloped wall (soft ambient light), off. Local x runs away from
+// the bed, z from the glazing into the room. `end` is where the neck meets the head.
 const LAMP_AIMS = [
-  { arm: [-0.13, 0.43, 0.06], at: [-0.42, 0.05, 0.42], power: 3 },
-  { arm: [0.10, 0.44, 0.05],  at: [0.55, 0.62, 0.15],  power: 1.6 },
-  { arm: [-0.13, 0.43, 0.06], at: [-0.42, 0.05, 0.42], power: 0 },
+  { end: [-0.17, 0.43, 0.05], at: [-0.42, 0.05, 0.40], power: 3 },
+  { end: [0.10, 0.44, 0.05],  at: [0.55, 0.62, 0.15],  power: 1.6 },
+  { end: [-0.17, 0.43, 0.05], at: [-0.42, 0.05, 0.40], power: 0 },
 ]
-const ELBOW = [0, 0.34, 0]
+const HEAD_L = 0.10, BASE_H = 0.028
 function ReadingLamp({ s }) {
   const [step, setStep] = useState(0)
-  const { arm, at, power } = LAMP_AIMS[step]
+  const { end, at, power } = LAMP_AIMS[step]
   const target = useMemo(() => new THREE.Object3D(), [])
-  const { armQ, armL, headQ } = useMemo(() => {
-    const down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0)
-    const a = new THREE.Vector3(...arm), d = a.clone().sub(new THREE.Vector3(...ELBOW))
+  const { neck, headQ } = useMemo(() => {
+    const e = new THREE.Vector3(...end), d = new THREE.Vector3(...at).sub(e).normalize()
+    // leaves the base straight up and runs into the head along its axis
+    const curve = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(0, BASE_H, 0), new THREE.Vector3(0.02, 0.42, 0), e.clone().addScaledVector(d, -0.22), e)
     return {
-      armL: d.length(),
-      armQ: new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize()),
-      headQ: new THREE.Quaternion().setFromUnitVectors(down, new THREE.Vector3(...at).sub(a).normalize()),
+      neck: new THREE.TubeGeometry(curve, 64, 0.0075, 14),
+      headQ: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d),
     }
-  }, [arm, at])
+  }, [end, at])
   const toggle = e => { if (e.delta < 5) { e.stopPropagation(); setStep(n => (n + 1) % LAMP_AIMS.length) } }
-  const brass = <meshStandardMaterial color="#c49a5a" roughness={0.3} metalness={0.45} />
+  const black = <TrueColorMaterial color="#1a1a1a" roughness={0.6} side={THREE.DoubleSide} />
   return (
     <group position={[s * B.lamp.x, B.h, B.lamp.y]} scale={[s, 1, 1]} onClick={toggle}>
-      <mesh position={[0, 0.016, 0]} castShadow>
-        <cylinderGeometry args={[0.062, 0.066, 0.032, 48]} />
-        <meshStandardMaterial color="#e4dccd" roughness={0.6} />
+      <mesh position={[0, BASE_H / 2, 0]} castShadow><cylinderGeometry args={[0.045, 0.045, BASE_H, 48]} />{black}</mesh>
+      <mesh position={[0, BASE_H + 0.003, 0.027]}>
+        <cylinderGeometry args={[0.007, 0.007, 0.006, 24]} />
+        <meshStandardMaterial color="#b9bcc0" roughness={0.3} metalness={0.6} />
       </mesh>
-      <mesh position={[0, 0.17, 0]} castShadow><cylinderGeometry args={[0.0055, 0.0055, 0.34, 16]} />{brass}</mesh>
-      <mesh position={ELBOW}><sphereGeometry args={[0.014, 24, 24]} />{brass}</mesh>
-      <mesh position={ELBOW.map((v, i) => (v + arm[i]) / 2)} quaternion={armQ} castShadow>
-        <cylinderGeometry args={[0.0055, 0.0055, armL, 16]} />{brass}
-      </mesh>
-      <mesh position={arm}><sphereGeometry args={[0.014, 24, 24]} />{brass}</mesh>
-      {/* head: hangs from the joint, opening along its local -y */}
-      <group position={arm} quaternion={headQ}>
-        <mesh position={[0, -0.072, 0]} castShadow>
-          <sphereGeometry args={[0.062, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#1b1b1b" roughness={0.45} metalness={0.3} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0, -0.066, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.056, 40]} />
+      <mesh geometry={neck} castShadow>{black}</mesh>
+      <group position={end} quaternion={headQ}>
+        <mesh position={[0, -HEAD_L / 2, 0]} castShadow><cylinderGeometry args={[0.016, 0.016, HEAD_L, 32]} />{black}</mesh>
+        <mesh position={[0, -HEAD_L - 0.001, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.013, 32]} />
           <meshStandardMaterial color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={power ? 1.6 : 0} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
       <primitive object={target} position={at} />
-      <spotLight position={arm} target={target} intensity={power} angle={0.55} penumbra={0.8} distance={3} decay={2} color="#ffd9a6" />
+      <spotLight position={end} target={target} intensity={power} angle={0.5} penumbra={0.8} distance={3} decay={2} color="#ffd9a6" />
     </group>
   )
 }

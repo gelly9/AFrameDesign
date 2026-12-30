@@ -84,8 +84,8 @@ export default function Bedding() {
       ))}
       {[-1, 1].map(s => (
         <group key={s}>
-          <Pillow size={[0.72, 0.50, 0.17]} color={WHITE} position={[s * 0.385, B.top + 0.17, 0.37]} rotation={[-1.05, 0, 0]} />
-          <Pillow size={[0.44, 0.44, 0.15]} color={s < 0 ? TERRACOTTA : SAGE} position={[s * 0.34, B.top + 0.27, 0.60]} rotation={[-0.72, 0, s * 0.05]} />
+          <Pillow size={[B.w * 0.45, 0.50, 0.17]} color={WHITE} position={[s * B.w * 0.24, B.top + 0.17, 0.37]} rotation={[-1.05, 0, 0]} />
+          <Pillow size={[0.44, 0.44, 0.15]} color={s < 0 ? TERRACOTTA : SAGE} position={[s * B.w * 0.22, B.top + 0.27, 0.60]} rotation={[-0.72, 0, s * 0.05]} />
         </group>
       ))}
     </group>
