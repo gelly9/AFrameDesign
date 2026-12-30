@@ -5,7 +5,7 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -403,11 +403,50 @@ export default function FloorPlan() {
 
         {/* Kitchen run */}
         <Kitchen px={px} py={py} scale={SCALE} />
+        {/* Triple socket over the counter */}
+        {[-1, 0, 1].map(k => (
+          <circle key={k} cx={px(COUNTER_SOCKET.x) - 6} cy={py(COUNTER_SOCKET.y) + k * 8} r={3.2} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        ))}
+        <text x={px(COUNTER_SOCKET.x - KITCHEN.depth) - 5} y={py(COUNTER_SOCKET.y) + 3} textAnchor="end" fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">3× h={COUNTER_SOCKET.fromFloor.toFixed(2)}</text>
 
         {/* Couch + TV */}
         <Sideboard px={px} py={py} scale={SCALE} />
         <Couch px={px} py={py} scale={SCALE} />
         <CoffeeTable px={px} py={py} scale={SCALE} />
+        {/* Triple sockets with triple switches above, by the terrace door and the entrance */}
+        {TRIPLE_PLATES.map(p => {
+          const onFront = p.id === 'entrance', x = px(p.x), y = py(p.y)
+          return (
+            <g key={p.id} fontSize={9} fontWeight={700} fontFamily="'Helvetica Neue',Arial,sans-serif">
+              {[-1, 0, 1].map(k => (
+                <circle key={k} cx={onFront ? x + k * 8 : x - 6} cy={onFront ? y - 6 : y + k * 8} r={3.2}
+                        fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+              ))}
+              {[`3× SOCKET h=${TRIPLE.socketH.toFixed(2)}`, `3× SWITCH h=${TRIPLE.switchH.toFixed(2)}`].map((t, i) => (
+                <text key={t} x={onFront ? x + 12 : x - 14} y={(onFront ? y - 27 : y - 3) + i * 11} textAnchor="end" fill={C.opening}>{t}</text>
+              ))}
+            </g>
+          )
+        })}
+        {/* Proposed pendant in front of the bathroom */}
+        <Pendant px={px} py={py} scale={SCALE} data={NOOK_LIGHT} />
+        <text x={px(NOOK_LIGHT.cx)} y={py(NOOK_LIGHT.cy) + 34} textAnchor="middle" fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">PENDANT ?</text>
+        {/* Triple socket on the back wall */}
+        {[-1, 0, 1].map(k => (
+          <circle key={k} cx={px(BACK_SOCKET.x) + k * 8} cy={py(BACK_SOCKET.y) + 6} r={3.2} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        ))}
+        <text x={px(W_TOP) - 3} y={py(BACK_SOCKET.y) + 21} textAnchor="end" fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">3× SOCKET h={BACK_SOCKET.fromFloor.toFixed(2)}</text>
+        {/* Bathroom light switch */}
+        <rect x={px(BATH_SWITCH.x) - 10} y={py(BATH_SWITCH.y) - 4} width={8} height={8} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        <text x={px(BATH_SWITCH.x) - 3} y={py(BATH_SWITCH.y) - 9} textAnchor="end" fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">SWITCH h={BATH_SWITCH.fromFloor.toFixed(2)}</text>
+        {/* Two-way switch for the upstairs hall light */}
+        <rect x={px(STAIR_SWITCH.x) - 4} y={py(STAIR_SWITCH.y) + 2} width={8} height={8} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        <text x={px(STAIR_SWITCH.x) + 10} y={py(STAIR_SWITCH.y) + 40} fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">SWITCH h={STAIR_SWITCH.fromFloor.toFixed(2)}</text>
         {/* Floor socket under the table; red "?" until its position is measured */}
         {(() => {
           const { cx, cy, size, measured } = FLOOR_SOCKET
@@ -523,6 +562,12 @@ export default function FloorPlan() {
           )
         })()}
         {/* Staircase dims: 1m gap to right wall + 1m width */}
+        {/* Double socket under the top of the stairs */}
+        {[-1, 1].map(k => (
+          <circle key={k} cx={px(STAIR_SOCKET.x) + k * 4} cy={py(STAIR_SOCKET.y) + 6} r={3.2} fill="#fff" stroke={C.opening} strokeWidth={1.4} />
+        ))}
+        <text x={px(STAIR_SOCKET.x) + 11} y={py(STAIR_SOCKET.y) + 10} fill={C.opening} fontSize={9} fontWeight={700}
+              fontFamily="'Helvetica Neue',Arial,sans-serif">2× SOCKET h={STAIR_SOCKET.fromFloor.toFixed(2)} · SWITCH h={NOOK_SWITCH.fromFloor.toFixed(2)}</text>
         <HDim x1m={STAIR_X2} x2m={W_BOTTOM} ym={STAIR_Y1 + STAIR.width / 2} label={`${STAIR.gapFromRightWall.toFixed(2)} m`} above color="#7a6a52" gap={26} />
         <VDim xm={STAIR_X1} y1m={STAIR_Y1} y2m={STAIR_Y2} label="1.00 m" side="left" gap={40} color="#7a6a52" />
 

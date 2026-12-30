@@ -5,6 +5,7 @@ import { OrbitControls } from '@react-three/drei'
 import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM } from './cabinData.js'
 import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
+import { SocketPlate, SwitchPlate } from './WallPlates'
 import { parquetTexture } from './floorTiles'
 
 const FONT = "'Helvetica Neue', Arial, sans-serif"
@@ -358,10 +359,10 @@ export function useUpLights() {
 }
 
 // Flat black ceiling light with an opal disc.
-function CeilingLight({ y, on }) {
+function CeilingLight({ position, on }) {
   const r = LIGHT.d / 2
   return (
-    <group position={[RIDGE_X, UP_CEILING, y]}>
+    <group position={position}>
       <mesh position={[0, -LIGHT.h / 2, 0]}>
         <cylinderGeometry args={[r, r, LIGHT.h, 56]} />
         <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
@@ -378,40 +379,16 @@ function CeilingLight({ y, on }) {
 // Vertical double wall socket, black. `y` is the room face of the partition, `out` points into the room.
 function WallSocket({ y, out, doorW }) {
   return (
-    <group position={[DOOR_X1 + doorW + SOCK.fromDoor, SOCK.fromFloor, y]} rotation={[0, out > 0 ? 0 : Math.PI, 0]}>
-      <mesh position={[0, 0, 0.005]} castShadow>
-        <boxGeometry args={[SOCK.w, SOCK.h, 0.01]} />
-        <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
-      </mesh>
-      {[-1, 1].map(k => (
-        <group key={k} position={[0, k * 0.0355, 0.0105]}>
-          <mesh><ringGeometry args={[0.0195, 0.022, 40]} /><meshStandardMaterial color="#5a5d60" /></mesh>
-          <mesh><circleGeometry args={[0.0195, 40]} /><meshStandardMaterial color="#0d0d0d" roughness={0.7} /></mesh>
-          {[-1, 1].map(p => (
-            <mesh key={p} position={[p * 0.0095, 0, 0.0005]}><circleGeometry args={[0.0028, 20]} /><meshStandardMaterial color="#8a8d90" /></mesh>
-          ))}
-        </group>
-      ))}
-    </group>
+    <SocketPlate count={2} vertical position={[DOOR_X1 + doorW + SOCK.fromDoor, SOCK.fromFloor, y]}
+                 rotation={[0, out > 0 ? 0 : Math.PI, 0]} />
   )
 }
 
-// Black light switch above the socket; same coordinates as WallSocket.
-function WallSwitch({ y, out, doorW, on, onToggle }) {
-  const a = SWITCH.size
-  // while the pointer is locked (walk mode) the aimed switch is used instead
-  const click = e => { if (e.delta < 5 && !document.pointerLockElement) { e.stopPropagation(); onToggle() } }
+// Black light switch, by default above the socket; same coordinates as WallSocket.
+export function WallSwitch({ y, out, doorW, x = DOOR_X1 + doorW + SOCK.fromDoor, on, onToggle }) {
   return (
-    <group position={[DOOR_X1 + doorW + SOCK.fromDoor, SWITCH.fromFloor, y]} rotation={[0, out > 0 ? 0 : Math.PI, 0]} onClick={click}>
-      <mesh position={[0, 0, 0.005]} castShadow>
-        <boxGeometry args={[a, a, 0.01]} />
-        <TrueColorMaterial color="#1c1c1c" roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0, 0.012]} rotation={[on ? 0.07 : -0.07, 0, 0]}>
-        <boxGeometry args={[a - 0.024, a - 0.024, 0.007]} />
-        <TrueColorMaterial color="#2c2c2c" roughness={0.45} />
-      </mesh>
-    </group>
+    <SwitchPlate gangs={[{ on, toggle: onToggle }]} position={[x, SWITCH.fromFloor, y]}
+                 rotation={[0, out > 0 ? 0 : Math.PI, 0]} />
   )
 }
 
@@ -474,7 +451,7 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
       <WallSocket y={U.front.y1} out={1} doorW={U.front.doorW} />
       {LIGHTS.map(({ id, y, sw }) => (
         <group key={id}>
-          <CeilingLight y={y} on={lights[id]} />
+          <CeilingLight position={[RIDGE_X, UP_CEILING, y]} on={lights[id]} />
           <WallSwitch {...sw} on={lights[id]} onToggle={() => onToggleLight(id)} />
         </group>
       ))}

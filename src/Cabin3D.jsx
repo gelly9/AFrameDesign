@@ -19,10 +19,11 @@ import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
-import { UpstairsModel, UP_SWITCHES, useUpLights } from './Upstairs'
+import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
+import { UpstairsModel, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -677,6 +678,13 @@ function bathroomJoistYs() {
 
 // Joists over the bathroom (upper area): span from beam B1 to the
 // bathroom wall (inner vertical wall at x = W_TOP), one edge on the wall.
+// Center of the gap between these joists nearest to y.
+function bathroomBayNear(y) {
+  const ys = bathroomJoistYs()
+  return ys.slice(1).map((v, i) => (v + ys[i]) / 2)
+    .reduce((best, c) => Math.abs(c - y) < Math.abs(best - y) ? c : best)
+}
+
 function BathroomJoists() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const xMid = (b1.x + W_TOP) / 2
@@ -802,29 +810,6 @@ function KitchenSpots({ on, showFixtures }) {
   )
 }
 
-// Interactive light switch on the right wall by the fridge — click to toggle.
-function LightSwitch({ pos, on, onToggle }) {
-  const [hover, setHover] = useState(false)
-  return (
-    <group position={pos}
-      onClick={(e) => { e.stopPropagation(); onToggle() }}
-      onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer' }}
-      onPointerOut={() => { setHover(false); document.body.style.cursor = 'auto' }}>
-      {/* face plate (front faces -y, into the room) */}
-      <mesh castShadow>
-        <boxGeometry args={[0.085, 0.13, 0.02]} />
-        <meshStandardMaterial color={hover ? '#e8edf2' : '#f2f2f0'} roughness={0.5} />
-      </mesh>
-      {/* rocker — tilts and glows when on */}
-      <mesh position={[0, on ? 0.018 : -0.018, -0.013]} rotation={[on ? -0.18 : 0.18, 0, 0]}>
-        <boxGeometry args={[0.05, 0.06, 0.014]} />
-        <meshStandardMaterial color={on ? '#fff7e0' : '#cdd1d6'}
-          emissive={on ? '#ffcf5a' : '#000000'} emissiveIntensity={on ? 0.5 : 0} />
-      </mesh>
-    </group>
-  )
-}
-
 // Nearest clear-bay center to y, so a pendant cord drops cleanly between
 // two cross joists rather than grazing one.
 function bayCenterNear(y) {
@@ -842,10 +827,10 @@ function bayCenterNear(y) {
 // dropping down BETWEEN two cross joists (cy is snapped to the nearest bay
 // center), warm bulb at the opening. Used for both the dining bar and the
 // coffee table. Light follows the `on` flag; coneBottom sets the drop.
-function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
+function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
   const joistBottom = JOIST_BOTTOM                        // lowest point of the joists
   const soffit = joistBottom + JOIST_REVEAL                       // drywall underside (recessed up in the bay)
-  const y = bayCenterNear(cy)                             // drop the cord between two joists
+  const y = bay(cy)                                       // drop the cord between two joists
   const coneH = 0.23, coneR = 0.17
   const coneY = coneBottom + coneH / 2
   const coneTop = coneBottom + coneH
@@ -1058,11 +1043,6 @@ function walkClear(x, y) {
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
-// Light switch placement (plan coords: x, mount height, y) — a two-gang
-// plate on the front wall, between the main entrance and the fridge.
-const SWITCH_DINING  = [5.50, 1.20, H_LEFT - 0.02]   // left gang → dining pendant
-const SWITCH_KITCHEN = [5.62, 1.20, H_LEFT - 0.02]   // right gang → kitchen spots
-
 // ── First-person walk-through ─────────────────────────────────────
 // Desktop: mouse-look (pointer lock) + W/S walk, A/D turn.
 // Touch: drag to look, on-screen buttons drive the same input ref.
@@ -1208,14 +1188,31 @@ export default function Cabin3D() {
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
   const [diningOn, setDiningOn] = useState(true)
+  const [bathOn, setBathOn] = useState(false)       // moves the rocker only: no bathroom in the model yet
+  const toggleBath = useCallback(() => setBathOn(v => !v), [])
+  const [nookOn, setNookOn] = useState(true)         // in front of the bathroom
+  const toggleNook = useCallback(() => setNookOn(v => !v), [])
+  const [livingOn, setLivingOn] = useState(true)
+  const toggleLiving = useCallback(() => setLivingOn(v => !v), [])
   const toggleLights = useCallback(() => setLightsOn(v => !v), [])
   const toggleDining = useCallback(() => setDiningOn(v => !v), [])
   const [upLights, toggleUpLight] = useUpLights()
+  const circuits = useMemo(() => ({
+    spots:  { on: lightsOn, toggle: toggleLights },
+    dining: { on: diningOn, toggle: toggleDining },
+    living: { on: livingOn, toggle: toggleLiving },
+  }), [lightsOn, diningOn, livingOn, toggleLights, toggleDining, toggleLiving])
   const switches = useMemo(() => [
-    { pos: SWITCH_KITCHEN, toggle: toggleLights },
-    { pos: SWITCH_DINING,  toggle: toggleDining },
     ...UP_SWITCHES.map(s => ({ ...s, toggle: () => toggleUpLight(s.id) })),
-  ], [toggleLights, toggleDining, toggleUpLight])
+    { pos: [STAIR_SWITCH.x, STAIR_SWITCH.fromFloor, STAIR_SWITCH.y], out: 1, toggle: () => toggleUpLight('hall') },
+    // triple switches; gangs run along the plate's local x
+    ...TRIPLE_PLATES.flatMap(p => gangOffsets(TRIPLE.count).map((o, i) => ({
+      pos: [p.x + o * Math.cos(p.turn), TRIPLE.switchH, p.y - o * Math.sin(p.turn)],
+      toggle: circuits[p.gangs[i]].toggle,
+    }))),
+    { pos: [BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y], toggle: toggleBath },
+    { pos: [NOOK_SWITCH.x, NOOK_SWITCH.fromFloor, NOOK_SWITCH.y], out: 1, toggle: toggleNook },
+  ], [circuits, toggleBath, toggleNook, toggleUpLight])
   const [personAt, setPersonAt] = useState([2.4, 4.0])
   const walkInput = useRef({})
   const isTouch = useMemo(() => typeof window !== 'undefined' &&
@@ -1270,15 +1267,13 @@ export default function Cabin3D() {
           {showRoof && <DrywallCeiling />}
           {showRoof && <BathroomDrywall />}
           {showRoof && <KitchenSpots on={lightsOn} showFixtures />}
-          <LightSwitch pos={SWITCH_KITCHEN} on={lightsOn} onToggle={toggleLights} />
-          <LightSwitch pos={SWITCH_DINING} on={diningOn} onToggle={toggleDining} />
           {showRoof && <StairLinkDrywall />}
           <Staircase />
           <Kitchen3D />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
           <Bar3D />
           {showRoof && <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />}
-          {showRoof && <JoistPendant on={lightsOn} cx={COFFEE.cx} cy={COFFEE.cy}
+          {showRoof && <JoistPendant on={livingOn} cx={COFFEE.cx} cy={COFFEE.cy}
                                       coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
           <Couch3D />
           <CoffeeTable3D />
@@ -1291,6 +1286,23 @@ export default function Cabin3D() {
           <Couch3D data={ARMCHAIR} />
           <Tv3D />
           {showRoof && <Roof />}
+          {TRIPLE_PLATES.map(p => (
+            <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
+              <SocketPlate count={TRIPLE.count} position={[0, TRIPLE.socketH, 0]} />
+              <SwitchPlate position={[0, TRIPLE.switchH, 0]}
+                           gangs={p.gangs.map(g => circuits[g])} />
+            </group>
+          ))}
+          <SocketPlate count={COUNTER_SOCKET.count} position={[COUNTER_SOCKET.x, COUNTER_SOCKET.fromFloor, COUNTER_SOCKET.y]}
+                       rotation={[0, COUNTER_SOCKET.turn, 0]} />
+          <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
+          {showRoof && <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />}
+          <SocketPlate count={BACK_SOCKET.count} position={[BACK_SOCKET.x, BACK_SOCKET.fromFloor, BACK_SOCKET.y]} />
+          <SocketPlate count={STAIR_SOCKET.count} vertical position={[STAIR_SOCKET.x, STAIR_SOCKET.fromFloor, STAIR_SOCKET.y]} />
+          <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
+                       gangs={[{ on: bathOn, toggle: toggleBath }]} />
+          {/* foot of the stairs: two-way switch for the hall light upstairs */}
+          <WallSwitch x={STAIR_SWITCH.x} y={STAIR_SWITCH.y} out={1} on={upLights.hall} onToggle={() => toggleUpLight('hall')} />
           {(showUp || walk) && (
             <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
           )}

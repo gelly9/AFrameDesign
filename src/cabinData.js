@@ -407,12 +407,54 @@ export const UP_PARQUET = { w: 0.18, l: 2.00, color: '#80593a', joint: '#3b2616'
 export const UP_SOCKET = {
   fromFloor: 0.35,           // center, given
   fromDoor: 0.20,            // center from the door opening, given
-  w: 0.081, h: 0.152,        // vertical double frame, black, two outlets 71mm apart
 }
 // Light switches, one per room, straight above the sockets (the door's handle side).
 // A third one, for the hall light, is on the hall side of the back room's wall,
 // same height and distance from the door, at the top of the stairs.
-export const UP_SWITCH = { fromFloor: 1.10, size: 0.081 }
+export const UP_SWITCH = { fromFloor: 1.10 }
+// Triple horizontal sockets, each with a triple switch above it (kitchen spots,
+// dining, living), beside both ways in. Socket height taken from the upstairs ones.
+// `turn` is the plate's rotation: which way it faces. `gangs` run left to right, so
+// that on both plates the kitchen button is on the kitchen's side.
+export const TRIPLE = { count: 3, socketH: 0.35, switchH: 1.10 }
+const DOOR_Y2 = STEP_Y + TERRACE_DOOR.fromTop + TERRACE_DOOR.width     // 4.22
+export const TRIPLE_PLATES = [
+  // right wall, centered between the terrace door and the kitchen
+  { id: 'terrace', x: W_BOTTOM, y: (DOOR_Y2 + H_LEFT - KITCHEN_RUN) / 2, turn: -Math.PI / 2,
+    gangs: ['living', 'dining', 'spots'] },                              // given
+  // front wall, 0.23m from the entrance glazing toward the fridge
+  { id: 'entrance', x: ENTRANCE.fromLeft + ENTRANCE.width + 0.23, y: H_LEFT, turn: Math.PI,
+    gangs: ['spots', 'dining', 'living'] },
+]
+// Triple socket over the counter, level with the switch beside it; 0.40m from the
+// window to its center.
+export const COUNTER_SOCKET = {
+  x: W_BOTTOM, y: H_LEFT - RIGHT_WINDOW.fromBottom - RIGHT_WINDOW.width - 0.40,   // 5.15
+  fromFloor: TRIPLE.switchH, count: 3, turn: -Math.PI / 2,
+}
+// Double vertical socket on the step wall under the top of the stairs, 0.25m
+// from the corner to its center (read off a screenshot).
+export const STAIR_SOCKET = { x: W_TOP + 0.25, y: STEP_Y, fromFloor: TRIPLE.socketH, count: 2 }
+// Above it, the switch of the light in front of the bathroom. There is no light
+// there yet: its place, mid-area, is a PROPOSAL (the 3D view slides y to the
+// nearest gap between joists).
+export const NOOK_SWITCH = { x: STAIR_SOCKET.x, y: STEP_Y, fromFloor: 1.10 }
+export const NOOK_LIGHT  = {
+  cx: (1.34 + W_TOP) / 2, cy: BATH_WALL / 2,     // 2.32, 1.56
+  coneBottom: 2.10,                              // a pendant one can walk under
+}
+// Triple horizontal socket on the back wall, between the window and the corner,
+// 0.30m from the corner to its center.
+export const BACK_SOCKET = { x: W_TOP - 0.30, y: 0, fromFloor: TRIPLE.socketH, count: 3 }
+// Bathroom light switch, outside the bathroom on the door's handle side. Both
+// measures given, to the center; the bathroom itself is not modeled.
+export const BATH_SWITCH = {
+  x: W_TOP, y: BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width - 0.25,   // 1.58
+  fromFloor: 1.10, turn: -Math.PI / 2,
+}
+// The hall switch's two-way pair at the foot of the stairs, on the step wall, just in front of
+// the first tread. Height given; x read off a screenshot.
+export const STAIR_SWITCH = { x: STAIR_X2 + 0.06, y: STEP_Y, fromFloor: 1.10 }
 // Ceiling lights: one in the middle of each room and of the hall, under the ridge.
 export const UP_LIGHT = { d: 0.30, h: 0.045 }
 // Room doors: open into the rooms, hinged on the 1.17m (radiator) side. The slope
