@@ -17,8 +17,9 @@ import DiningTable3D from './DiningTable3D'   // kept for later; bar is used ins
 import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
+import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -118,6 +119,7 @@ function blockedRects() {
   rects.push(foot(COUCH.cx, COUCH.cy, COUCH.w, COUCH.d, COUCH.facing))
   rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
   rects.push(foot(ARMCHAIR.cx, ARMCHAIR.cy, ARMCHAIR.w, ARMCHAIR.d, ARMCHAIR.facing))
+  rects.push([SIDEBOARD.x1, SIDEBOARD.y1, SIDEBOARD.x1 + SIDEBOARD.d, SIDEBOARD.y1 + SIDEBOARD.l])
   const tvX = TV.footprint.map(p => p[0]), tvY = TV.footprint.map(p => p[1])
   rects.push([Math.min(...tvX), Math.min(...tvY), Math.max(...tvX), Math.max(...tvY)])
   return rects
@@ -1241,6 +1243,7 @@ export default function Cabin3D() {
                                       coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
           <Couch3D />
           <CoffeeTable3D />
+          <Sideboard3D />
           <Couch3D data={ARMCHAIR} />
           <Tv3D />
           {showRoof && <Roof />}

@@ -276,6 +276,20 @@ export const ARMCHAIR = {
   facing: 'south',
 }
 
+// ── Coffee corner ─────────────────────────────────────────────────
+// Slim counter in the 1.53m clear gap between studs S2 and S3: two flat
+// drawers under the top, open below with baskets on a low board, and a shelf
+// for mugs fixed between the posts. The front stays just behind the posts' room-side faces (x = 1.415).
+export const SIDEBOARD = {
+  x1: 0.95, y1: 3.35 + STUD_SIZE / 2 + 0.015,   // back edge / 1.5cm off S2 (center y 3.35)
+  d: 0.45,              // depth (x)
+  l: 1.50,              // width between the posts (y)
+  h: 0.90,              // counter height
+  cols: 2, drawerH: 0.16,   // drawers side by side under the top
+  baskets: 3, boardH: 0.14, // baskets on the low board (its top height)
+  shelfH: 1.50, shelfD: 0.25, shelfFront: 1.32,   // mug shelf: top height, depth, front edge (x)
+}
+
 // ── TV / corner cabinet ───────────────────────────────────────────
 // Low built-in cabinet filling the SW corner under the sloped drywall, its
 // front at 45° toward the couch. Being only 0.35m high lets the screen sit

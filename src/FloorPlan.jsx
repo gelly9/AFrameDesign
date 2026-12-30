@@ -14,6 +14,7 @@ import Couch from './Couch'
 import CoffeeTable from './CoffeeTable'
 import Pendant from './Pendant'
 import Tv from './Tv'
+import Sideboard from './Sideboard'
 
 const SCALE = 95
 // Walls are drawn OUTWARD from the interior line: a centered stroke of
@@ -404,6 +405,7 @@ export default function FloorPlan() {
         <Kitchen px={px} py={py} scale={SCALE} />
 
         {/* Couch + TV */}
+        <Sideboard px={px} py={py} scale={SCALE} />
         <Couch px={px} py={py} scale={SCALE} />
         <CoffeeTable px={px} py={py} scale={SCALE} />
         <Couch px={px} py={py} scale={SCALE} data={ARMCHAIR} />
