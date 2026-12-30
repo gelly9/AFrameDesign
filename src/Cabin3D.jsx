@@ -1045,16 +1045,53 @@ function walkClear(x, y) {
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
+// The sun never moves, so the shadow map is only redrawn for a moment after the
+// scene may have changed: on load and after a click (figure, drawers, buttons).
+// Redrawing it every frame more than doubled the draw calls while walking.
+function StillShadows() {
+  const { gl } = useThree()
+  const until = useRef(0)
+  useEffect(() => {
+    const refresh = () => { until.current = performance.now() + 1500 }
+    refresh()
+    gl.shadowMap.autoUpdate = false
+    window.addEventListener('click', refresh)
+    return () => {
+      gl.shadowMap.autoUpdate = true
+      window.removeEventListener('click', refresh)
+    }
+  }, [gl])
+  useFrame(() => { if (performance.now() < until.current) gl.shadowMap.needsUpdate = true })
+  return null
+}
+
+// Every lamp costs time on every pixel, also behind a wall or floor. While walking,
+// skip the ones that cannot be seen: the bedrooms' from the ground floor, and from
+// inside a bedroom the ground floor's. The hall light always stays.
+const lampAt = new THREE.Vector3()
+function lampsNear(scene, ground, y, cy) {
+  const { hall } = UPSTAIRS
+  const inBedroom = isUp(ground) && (y < hall.y1 - 0.1 || y > hall.y2 + 0.1)
+  scene.traverse(o => {
+    if (!o.isPointLight && !o.isSpotLight) return
+    o.getWorldPosition(lampAt)
+    const lampY = lampAt.z + cy
+    if (lampAt.y < UP_FLOOR) o.visible = !inBedroom
+    else if (lampY < hall.y1 || lampY > hall.y2) o.visible = ground > UP_FLOOR / 2
+  })
+}
+
 // ── First-person walk-through ─────────────────────────────────────
 // Desktop: mouse-look (pointer lock) + W/S walk, A/D turn.
 // Touch: drag to look, on-screen buttons drive the same input ref.
 function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
-  const { camera, gl } = useThree()
+  const { camera, gl, scene } = useThree()
   const EYE = 1.65
   const SPEED = 2.4   // m/s
   const TURN = 1.8    // rad/s
   const yaw = useRef(0), pitch = useRef(0)
   const ground = useRef(0)                 // floor height under the camera
+  const frames = useRef(0)
   const applyLook = () =>
     camera.quaternion.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'))
 
@@ -1158,7 +1195,18 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     }
     // ride the stair ramp (or stay at eye height on the current floor)
     camera.position.y = ground.current + EYE
+    // Each set of lamps needs its own shaders: build them all while entering, so
+    // that changing floors does not stall.
+    if (frames.current < 10 && ++frames.current === 10) {
+      const { hall, back } = UPSTAIRS
+      for (const y of [back.y1, (hall.y1 + hall.y2) / 2]) {
+        lampsNear(scene, UP_FLOOR, y, cy)
+        gl.compile(scene, camera)
+      }
+    }
+    lampsNear(scene, ground.current, camera.position.z + cy, cy)
   })
+  useEffect(() => () => scene.traverse(o => { if (o.isPointLight || o.isSpotLight) o.visible = true }), [scene])
 
   return isTouch ? null : <PointerLockControls />
 }
@@ -1240,7 +1288,8 @@ export default function Cabin3D() {
 
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
-      <Canvas shadows camera={{ position: [9, 9, 11], fov: 42 }}>
+      <Canvas shadows dpr={[1, walk ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42 }}>
+        <StillShadows />
         {walk && <color attach="background" args={['#c9d6df']} />}   {/* daylight outside the glazing */}
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 15, 5]} intensity={1.2} castShadow
