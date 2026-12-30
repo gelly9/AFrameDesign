@@ -5,12 +5,13 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, COAT_RACK, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, COAT_RACK, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, KITCHEN,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
 import Bar from './Bar'
 import Couch from './Couch'
+import BathroomPlan from './BathroomPlan'
 import CoffeeTable from './CoffeeTable'
 import Pendant from './Pendant'
 import Tv from './Tv'
@@ -296,6 +297,11 @@ export default function FloorPlan() {
         <polygon points={roomPoints} fill="none" stroke="#1e1e1e"
                  strokeWidth={WALL_W} strokeLinejoin="miter" />
 
+        {/* Bathroom: outer walls, then its floor */}
+        <rect x={px(W_TOP)} y={py(BATH.y1 - WALL_THICK)} width={(BATH.x2 + WALL_THICK - W_TOP) * SCALE}
+              height={(BATH.y2 - BATH.y1 + WALL_THICK) * SCALE} fill="#1e1e1e" />
+        <rect x={px(BATH.x1)} y={py(BATH.y1)} width={(BATH.x2 - BATH.x1) * SCALE} height={(BATH.y2 - BATH.y1) * SCALE} fill="#e9ecea" />
+
         {/* Inner step wall is thicker than the rest — fill its full band */}
         <rect x={px(W_TOP)} y={py(STEP_Y - STEP_WALL_THICK)} fill="#1e1e1e"
               width={(STEP_W + WALL_THICK) * SCALE} height={STEP_WALL_THICK * SCALE} />
@@ -319,7 +325,7 @@ export default function FloorPlan() {
           const mullions = []
           for (let i = 1; i < cols; i++) {
             const mx = ex1 + ((ex2 - ex1) * i) / cols
-            mullions.push(<line key={i} x1={mx} y1={ey + rec} x2={mx} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={1.4} />)
+            mullions.push(<line key={i} x1={mx} y1={ey + rec} x2={mx} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={i === cols / 2 ? ENTRANCE.post * SCALE : 1.4} />)
           }
           const colW = (ex2 - ex1) / cols
           const doors = ENTRANCE.doorCols
@@ -384,6 +390,7 @@ export default function FloorPlan() {
           )
         })()}
 
+        <BathroomPlan px={px} py={py} scale={SCALE} />
         {/* Bathroom door — inner 3.40m wall (opens into the bathroom, +x) */}
         {(() => {
           const bx  = px(W_TOP)
@@ -584,9 +591,9 @@ export default function FloorPlan() {
         {/* ── Wall dimensions (gray) ── */}
         <HDim x1m={0} x2m={W_TOP}    ym={0}      label="3.30 m" above gap={48} />
         <VDim xm={0}  y1m={0} y2m={H_LEFT}       label={`${H_LEFT.toFixed(2)} m`} side="left"  gap={70} />
-        <VDim xm={W_TOP} y1m={0} y2m={BATH_WALL} label={`${measuredLabel(BATH_WALL_MEASURED, BATH_WALL)} m`} side="right" gap={46}
+        <VDim xm={W_TOP} y1m={0} y2m={BATH_WALL} label={`${measuredLabel(BATH_WALL_MEASURED, BATH_WALL)} m`} side="left" gap={150}
               color={isOff(BATH_WALL_MEASURED, BATH_WALL) ? C.bad : C.wall} />
-        <HDim x1m={W_TOP} x2m={W_BOTTOM} ym={STEP_Y} label={`${measuredLabel(STEP_W_MEASURED, STEP_W)} m`} above gap={76}
+        <HDim x1m={W_TOP} x2m={W_BOTTOM} ym={0} label={`${measuredLabel(STEP_W_MEASURED, STEP_W)} m`} above gap={48}
               color={isOff(STEP_W_MEASURED, STEP_W) ? C.bad : C.wall} />
         <HDim x1m={0} x2m={W_BOTTOM}             ym={H_LEFT} label={`${W_BOTTOM.toFixed(2)} m`} above={false} gap={120} />
         <VDim xm={W_BOTTOM} y1m={STEP_Y} y2m={H_LEFT}    label={`${H_RIGHT.toFixed(2)} m`} side="right" gap={155} />
@@ -604,9 +611,12 @@ export default function FloorPlan() {
         <HDim x1m={ENT_LEFT} x2m={ENT_LEFT + ENT_WIDTH} ym={H_LEFT} label={`${ENT_WIDTH.toFixed(2)} m`} above={false} gap={62} color={C.opening} />
         <HDim x1m={ENT_LEFT + ENT_WIDTH} x2m={W_BOTTOM} ym={H_LEFT} label={`${measuredLabel(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT)} m`} above={false} gap={62}
               color={isOff(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT) ? C.bad : C.opening} />
+        {/* Bathroom, inside (follows from the walls around it) */}
+        <HDim x1m={BATH.x1} x2m={BATH.x2} ym={0} label={`${(BATH.x2 - BATH.x1).toFixed(2)} m`} above gap={86} />
+        <VDim xm={BATH.x2} y1m={BATH.y1} y2m={BATH.y2} label={`${(BATH.y2 - BATH.y1).toFixed(2)} m`} side="right" gap={62} />
         {/* Bathroom door dims */}
-        <VDim xm={W_TOP} y1m={BDOOR_Y1} y2m={BDOOR_Y2} label={`${BDOOR_WIDTH.toFixed(2)} m`} side="right" gap={92} color={C.opening} />
-        <VDim xm={W_TOP} y1m={BDOOR_Y2} y2m={BATH_WALL}   label={`${BATHROOM_DOOR.fromBottom.toFixed(2)} m`} side="right" gap={92} color={C.opening} />
+        <VDim xm={W_TOP} y1m={BDOOR_Y1} y2m={BDOOR_Y2} label={`${BDOOR_WIDTH.toFixed(2)} m`} side="left" gap={20} color={C.opening} />
+        <VDim xm={W_TOP} y1m={BDOOR_Y2} y2m={BATH_WALL}   label={`${BATHROOM_DOOR.fromBottom.toFixed(2)} m`} side="left" gap={20} color={C.opening} />
 
         {/* Right wall: door + gap + window + bottom */}
         <VDim xm={W_BOTTOM} y1m={STEP_Y}     y2m={TDOOR_TOP} label={`${TERRACE_DOOR.fromTop.toFixed(2)} m`} side="right" gap={62} color={C.opening} />

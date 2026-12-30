@@ -92,12 +92,13 @@ export const ENTRANCE = {
   wall: 'bottom',
   fromLeft: 1.41,
   width:    3.94,
-  height:   2.10,
+  height:   2.40,     // ESTIMATE from a photo of the front (was 2.10) — not measured
+  post:     0.24,     // wide post in the middle, between windows and doors
   recess:   WINDOW_RECESS,
   glass:    true,
   cols:     4,
   doorCols: [2, 3],   // 0-based, from the left
-  transom:  0.18,
+  transom:  0.15,     // bar at ≈2.04, from the same photo
 }
 
 // ── Terrace door (right wall) ─────────────────────────────────────
@@ -459,11 +460,26 @@ export const SLAT_OPTIONS = [
   { name: 'Oak',   color: '#c9a26a' },     // the treads
 ]
 // Bathroom light switch, outside the bathroom on the door's handle side. Both
-// measures given, to the center; the bathroom itself is not modeled.
+// measures given, to the center.
 export const BATH_SWITCH = {
   x: W_TOP, y: BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width - 0.25,   // 1.58
   fromFloor: 1.10, turn: -Math.PI / 2,
 }
+// ── Bathroom ──────────────────────────────────────────────────────
+// The corner behind the step wall. The roof comes down to the floor there as on
+// the other side (mirrored: same pitch, same low vertical wall at its foot). Size
+// FOLLOWS from the measured walls around it, not measured inside.
+export const BATH = { x1: W_TOP + WALL_THICK, x2: W_BOTTOM, y1: 0, y2: STEP_Y - STEP_WALL_THICK }   // 3.22 × 2.92
+export const BATH_DOOR_Y = [BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width, BATH_WALL - BATHROOM_DOOR.fromBottom]
+// Fittings (PROPOSAL; the plumbing is not known): shower and toilet on the back
+// wall, vanity opposite, all where one can stand upright.
+export const BATH_FIT = {
+  shower: { x1: BATH.x1, x2: BATH.x1 + 1.20, y1: 0, y2: 0.90, glass: 0.55 },   // glass along the front, rest open
+  wc:     { cx: 5.20, w: 0.36, l: 0.54, box: 0.15, boxH: 1.15, boxW: 0.80 },     // wall-hung, on a boxed-in cistern
+  vanity: { x1: 4.50, x2: 5.40, d: 0.46, h: 0.80 },
+  mirror: { d: 0.70, h: 1.55 },
+}
+export const BATH_LIGHT = { x: 4.60, y: 1.55 }
 // The hall switch's two-way pair at the foot of the stairs, on the step wall, just in front of
 // the first tread. Height given; x read off a screenshot.
 export const STAIR_SWITCH = { x: STAIR_X2 + 0.06, y: STEP_Y, fromFloor: 1.10 }
@@ -506,3 +522,19 @@ export const UP_CEILING = (UP_WIDTH - UPSTAIRS.ceilingW) / 2 * Math.tan(UPSTAIRS
 // Headroom above the upstairs floor at plan x.
 export const upHeadroom = x =>
   Math.max(0, Math.min(UP_CEILING, Math.min(x - UPSTAIRS.x1, UPSTAIRS.x2 - x) * Math.tan(UPSTAIRS.pitchDeg * Math.PI / 180)))
+
+// ── House from outside ────────────────────────────────────────────
+// From a photo of the front, scaled off the 3.94m glazing: the roof comes down to the
+// floor on both sides, except over the kitchen, where a low-pitched roof leaves the
+// slope and runs on over the terrace. All ESTIMATES, NOT MEASURED.
+export const HOUSE = {
+  eave: 0.40,                          // roof foot outside the inner wall line
+  roofT: 0.18, course: 0.36,           // roof thickness / visible tile row
+  overFront: 0.90, overBack: 0.50,     // the back is not on the photo
+  leanTo: { pitchDeg: 8, under: 3.00, t: 0.16, over: 0.30 },   // underside height at the outer wall face
+}
+export const SITE = {
+  terraceX2: 10.50,                    // the photo is cut off there; at least this far
+  slabTop: -0.10, slabT: 0.35, pillar: 0.35,
+  groundFront: -2.75, groundBack: -0.55,   // hillside: rises toward the back
+}

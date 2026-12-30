@@ -360,7 +360,7 @@ export function useUpLights() {
 }
 
 // Flat black ceiling light with an opal disc.
-function CeilingLight({ position, on }) {
+export function CeilingLight({ position, on }) {
   const r = LIGHT.d / 2
   return (
     <group position={position}>

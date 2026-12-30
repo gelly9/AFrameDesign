@@ -3,7 +3,7 @@ import { OrbitControls, PointerLockControls, Grid, Environment } from '@react-th
 import { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
-  W_TOP, H_LEFT, W_BOTTOM, STEP_Y, BATH_WALL, 
+  W_TOP, H_LEFT, W_BOTTOM, STEP_Y, 
   WALL_HEIGHT, WALL_THICK,
   ROOM_POLYGON, WALL_SEGMENTS,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
@@ -22,11 +22,13 @@ import { TrueColorMaterial, WhitePaint } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
 import CoatRack from './CoatRack'
+import Bathroom from './Bathroom'
+import Exterior from './Exterior'
 import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
-import { UpstairsModel, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
+import { UpstairsModel, CeilingLight, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -45,7 +47,7 @@ const OPENINGS = [
     p: [ENTRANCE.fromLeft, H_LEFT],
     q: [ENTRANCE.fromLeft + ENTRANCE.width, H_LEFT],
     sill: 0, h: ENTRANCE.height,
-    recess: ENTRANCE.recess, glass: ENTRANCE.glass, cols: ENTRANCE.cols, doorCols: ENTRANCE.doorCols, transom: ENTRANCE.transom,
+    recess: ENTRANCE.recess, glass: ENTRANCE.glass, cols: ENTRANCE.cols, post: ENTRANCE.post, doorCols: ENTRANCE.doorCols, transom: ENTRANCE.transom,
   },
   // Terrace door — right wall, just below the inner step wall (STEP_Y + fromTop)
   {
@@ -71,14 +73,19 @@ const OPENINGS = [
   // Bathroom door — inner vertical wall (x = W_TOP), from bottom of that wall
   {
     wall: 'innerVert', kind: 'door',
-    p: [W_TOP, BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width],
-    q: [W_TOP, BATH_WALL - BATHROOM_DOOR.fromBottom],
-    sill: 0, h: BATHROOM_DOOR.height,
+    p: [W_TOP, BATH_DOOR_Y[0]],
+    q: [W_TOP, BATH_DOOR_Y[1]],
+    sill: 0, h: BATHROOM_DOOR.height, hole: true,      // the door itself is in Bathroom.jsx
   },
 ]
 
-// Point-in-polygon test (plan coords) for constraining placement
+// Inside the living area, the bathroom or its doorway (plan coords)?
+const inBath = (x, y) => x > W_TOP && y < BATH.y2
 function insideRoom(x, y) {
+  if (inBath(x, y)) {
+    if (x < BATH.x1) return y > BATH_DOOR_Y[0] && y < BATH_DOOR_Y[1]
+    return x < BATH.x2 && y > BATH.y1
+  }
   let inside = false
   for (let i = 0, j = ROOM_POLYGON.length - 1; i < ROOM_POLYGON.length; j = i++) {
     const [xi, yi] = ROOM_POLYGON[i]
@@ -98,9 +105,10 @@ const PERSON_R = 0.25
 // walk-through camera can't clip through walls).
 const BODY_R = 0.30
 function insideRoomClear(x, y) {
-  return insideRoom(x, y) &&
-    insideRoom(x + BODY_R, y) && insideRoom(x - BODY_R, y) &&
-    insideRoom(x, y + BODY_R) && insideRoom(x, y - BODY_R)
+  // the nearer points catch walls thinner than BODY_R with a room behind them
+  return insideRoom(x, y) && [BODY_R, BODY_R / 2].every(r =>
+    insideRoom(x + r, y) && insideRoom(x - r, y) &&
+    insideRoom(x, y + r) && insideRoom(x, y - r))
 }
 
 // Footprints (plan rects [x1, y1, x2, y2]) the figure may not overlap.
@@ -124,6 +132,10 @@ function blockedRects() {
     return [cx - xH, cy - yH, cx + xH, cy + yH]
   }
   rects.push(...COUCH_RECTS)
+  const { shower: S, wc, vanity: V } = BATH_FIT
+  rects.push([S.x2 - 0.01, S.y1, S.x2, S.y2], [S.x1, S.y2 - 0.01, S.x1 + S.glass, S.y2])   // shower glass
+  rects.push([wc.cx - wc.boxW / 2, 0, wc.cx + wc.boxW / 2, wc.box], [wc.cx - wc.w / 2, 0, wc.cx + wc.w / 2, wc.box + wc.l])
+  rects.push([V.x1, BATH.y2 - V.d, V.x2, BATH.y2])
   rects.push([COAT_RACK.x1, COAT_RACK.y, COAT_RACK.x2, COAT_RACK.y + COAT_RACK.d])
   rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
   rects.push([SIDEBOARD.x1, SIDEBOARD.y1, SIDEBOARD.x1 + SIDEBOARD.d, SIDEBOARD.y1 + SIDEBOARD.l])
@@ -182,7 +194,7 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const cols = op.cols || (op.panes ? op.panes[0] : 1)
   const rows = op.panes ? op.panes[1] : 1
   const barT  = 0.06               // mullion thickness
-  const frameColor = '#241a10'
+  const frameColor = '#17191b'
 
   const bars = []
   const top = cy + h / 2
@@ -198,9 +210,10 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   // vertical mullions between columns
   for (let j = 1; j < cols; j++) {
     const lx = cx - w / 2 + (j * w) / cols
+    const t = op.post && j === cols / 2 ? op.post : barT
     bars.push(
       <mesh key={`v${j}`} position={[lx, cy, 0]}>
-        <boxGeometry args={[barT, h, depth + 0.01]} />
+        <boxGeometry args={[t, h, depth + 0.01]} />
         <meshStandardMaterial color={frameColor} roughness={0.6} />
       </mesh>
     )
@@ -225,8 +238,10 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const leafTop = op.transom ? top - op.transom * h - barT / 2 : top - barT
   const leafBot = cy - h / 2 + barT
   doorCols.forEach(j => {
-    const lx = cx - w / 2 + (j + 0.5) * colW
-    const innerW = colW - barT, midY = (leafTop + leafBot) / 2
+    // the leaf next to the wide post is that much narrower
+    const cut = op.post && j === cols / 2 ? (op.post - barT) / 2 : 0
+    const lx = cx - w / 2 + (j + 0.5) * colW + cut / 2
+    const innerW = colW - barT - cut, midY = (leafTop + leafBot) / 2
     const side = Math.sign(meetX - lx)
     const parts = [
       [[lx, leafTop - sash / 2, 0], [innerW, sash, 0.07]],
@@ -235,12 +250,12 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
       [[lx + innerW / 2 - sash / 2, midY, 0], [sash, leafTop - leafBot, 0.07]],
     ]
     parts.forEach(([position, args], i) => bars.push(
-      <mesh key={`d${j}-${i}`} position={position}><boxGeometry args={args} /><meshStandardMaterial color="#3a2a1a" roughness={0.6} /></mesh>
+      <mesh key={`d${j}-${i}`} position={position}><boxGeometry args={args} /><meshStandardMaterial color="#202326" roughness={0.6} /></mesh>
     ))
-    for (const z of [-1, 1]) bars.push(
+    if (side > 0) for (const z of [-1, 1]) bars.push(        // one lever, on the leaf that opens first
       <mesh key={`d${j}h${z}`} position={[lx + side * (innerW / 2 - sash / 2 - 0.04), cy - h / 2 + 1.05, z * 0.06]}>
         <boxGeometry args={[0.13, 0.025, 0.03]} />
-        <meshStandardMaterial color="#c9ccd0" roughness={0.35} metalness={0.7} />
+        <meshStandardMaterial color="#0c0d0e" roughness={0.5} />
       </mesh>
     )
   })
@@ -319,7 +334,7 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
     const xa = -L / 2 - ext[0], xb = L / 2 + ext[1], hy = height / 2
     const s = new THREE.Shape()
     s.moveTo(xa, -hy)
-    const cut = placed.filter(p => p.op.recess)
+    const cut = placed.filter(p => p.op.recess || p.op.hole)
     // floor-length openings notch the outline (left to right), others are holes
     for (const { op, w, x } of cut.filter(p => p.op.sill === 0).sort((a, b) => a.x - b.x)) {
       s.lineTo(x - w / 2, -hy); s.lineTo(x - w / 2, -hy + op.h)
@@ -339,7 +354,7 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
         <WhitePaint side={THREE.DoubleSide}
                               transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
       </mesh>
-      {placed.map(({ op, w, x, y }, i) => op.recess ? (
+      {placed.filter(p => !p.op.hole).map(({ op, w, x, y }, i) => op.recess ? (
         // frame fills the wall from the recess out to the outer face
         <group key={i} position={[0, 0, outZ * op.recess / 2]}>
           <Opening op={op} w={w} cx={x} cy={y} depth={thick - op.recess - 0.01}
@@ -357,36 +372,9 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
   )
 }
 
-// ── A-frame roof: LEFT slope only, eave at floor level ────────
+// ── A-frame roof: its slope (the roof itself is in Exterior.jsx) ────────
 const ROOF_PITCH    = ROOF_PITCH_DEG * Math.PI / 180
-const ROOF_OVERHANG = 0.40   // eave begins 40cm outside the wall line
-
-function RoofPlane({ ax, ah, bx, bh, lenZ, zMid }) {
-  const w = Math.hypot(bx - ax, bh - ah)
-  const ang = Math.atan2(bh - ah, bx - ax)
-  return (
-    <mesh position={[(ax + bx) / 2, (ah + bh) / 2, zMid]} rotation={[0, 0, ang]}>
-      <boxGeometry args={[w, 0.10, lenZ]} />
-      <meshStandardMaterial color="#9ec8e0" transparent opacity={0.16}
-                            roughness={0.1} metalness={0.2}
-                            side={THREE.DoubleSide} depthWrite={false} />
-    </mesh>
-  )
-}
-
-function Roof() {
-  const ridgeX = W_TOP                                          // ridge over the inner step
-  const footX  = -ROOF_OVERHANG                                 // eave 20cm outside the wall
-  const ridgeH = (ridgeX - footX) * Math.tan(ROOF_PITCH)        // from floor (height 0)
-  const lenZ = H_LEFT
-  const zMid = H_LEFT / 2
-  return (
-    <group>
-      {/* left slope: eave at floor level (20cm outside the wall) → ridge, at 60° */}
-      <RoofPlane ax={footX} ah={0} bx={ridgeX} bh={ridgeH} lenZ={lenZ} zMid={zMid} />
-    </group>
-  )
-}
+const ROOF_OVERHANG = HOUSE.eave   // eave begins this far outside the wall line
 
 // Roof height above a given plan x (Infinity where there is no roof).
 function roofHeightAt(x) {
@@ -414,6 +402,8 @@ function KneeWall({ opacity }) {
 function liningHeightAt(x) {
   return KNEE_WALL_HEIGHT + x * Math.tan(ROOF_PITCH)
 }
+// Headroom under the slopes: the left one, and the right one in the bathroom.
+const headroomAt = (x, y) => liningHeightAt(inBath(x, y) ? Math.min(x, W_BOTTOM - x) : x)
 
 // Sloped drywall from the top of the vertical strip up to the tie beam B1.
 function SlopeLining({ opacity }) {
@@ -439,8 +429,9 @@ function SlopeLining({ opacity }) {
 function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4, op }) {
   const xa = Math.min(x1, x2) - WALL_THICK / 2
   const xb = Math.max(x1, x2) + WALL_THICK / 2
-  const topAt = x => Math.min(WALL_HEIGHT, roofHeightAt(x))
-  const xCross = -ROOF_OVERHANG + WALL_HEIGHT / Math.tan(ROOF_PITCH)  // roof == wall height
+  const SINK = 0.25                                  // ends inside the roof, below the tiles
+  const topAt = x => Math.min(WALL_HEIGHT, roofHeightAt(x) - SINK)
+  const xCross = -ROOF_OVERHANG + (WALL_HEIGHT + SINK) / Math.tan(ROOF_PITCH)  // roof == wall height
   const geo = useMemo(() => {
     const s = new THREE.Shape()
     s.moveTo(xa, 0)
@@ -869,13 +860,16 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
 }
 
 // ── Orbit (dollhouse) camera: damping + zoom/pan guardrails ──────────
-function OrbitCam({ cx, cy }) {
+function OrbitCam({ cx, cy, whole }) {
   const { camera } = useThree()
   const ref = useRef()
   useEffect(() => {
-    camera.position.set(9, 9, 11)        // reset to the default framing on (re)enter
+    // default framing: from above into the open model, or the whole house from the front
+    if (whole) camera.position.set(8, 4, 16.5)
+    else camera.position.set(9, 9, 11)
+    ref.current?.target.set(0, whole ? 1.8 : 1, 0)
     camera.updateProjectionMatrix()
-  }, [camera])
+  }, [camera, whole])
   const clamp = () => {
     const c = ref.current
     if (!c) return
@@ -885,7 +879,7 @@ function OrbitCam({ cx, cy }) {
     c.target.y = Math.max(0, Math.min(UP_FLOOR + 1, c.target.y))
   }
   return (
-    <OrbitControls ref={ref} makeDefault target={[0, 1, 0]} onChange={clamp}
+    <OrbitControls ref={ref} makeDefault onChange={clamp}
       enableDamping dampingFactor={0.08}
       minDistance={2.5} maxDistance={22}
       maxPolarAngle={Math.PI / 2 - 0.05} />
@@ -927,7 +921,7 @@ function walkClearUp(x, y) {
 // staircase is intentionally walkable, so its footprint is skipped.
 function walkClear(x, y) {
   if (!insideRoomClear(x, y)) return false
-  if (liningHeightAt(x) < 1.75) return false          // eye height 1.65 under the slope
+  if (headroomAt(x, y) < 1.75) return false          // eye height 1.65 under the slope
   if (x > STAIR_X1 - 0.1 && x < STAIR_RAIL.startX + 0.1 && Math.abs(y - STAIR_RAIL.y) < 0.15) return false   // stair railing
   for (const [x1, y1, x2, y2] of blockedRects()) {
     if (x1 === STAIR_X1 && y1 === STAIR_Y1 && x2 === STAIR_X2 && y2 === STAIR_Y2) continue
@@ -1170,7 +1164,7 @@ export default function Cabin3D() {
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
   const [diningOn, setDiningOn] = useState(true)
-  const [bathOn, setBathOn] = useState(false)       // moves the rocker only: no bathroom in the model yet
+  const [bathOn, setBathOn] = useState(true)
   const toggleBath = useCallback(() => setBathOn(v => !v), [])
   const [nookOn, setNookOn] = useState(true)         // in front of the bathroom
   const toggleNook = useCallback(() => setNookOn(v => !v), [])
@@ -1201,7 +1195,8 @@ export default function Cabin3D() {
     (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window), [])
   const cx = W_BOTTOM / 2
   const cy = H_LEFT / 2
-  const wallOpacity = walk ? 1 : 0.4    // solid from inside, see-through in the overview
+  const whole = walk || showRoof        // the complete house, else a cut-open model
+  const wallOpacity = whole ? 1 : 0.4
 
   // Walking inside always shows the roof; showing the roof turns the lights on.
   useEffect(() => { if (walk) setShowRoof(true) }, [walk])
@@ -1213,17 +1208,19 @@ export default function Cabin3D() {
     if (walk) return                       // in walk mode a click locks the pointer
     const planX = point.x + cx
     const planY = point.z + cy
-    if (insideRoom(planX, planY) && liningHeightAt(planX) >= 1.80 && !hitsItem(planX, planY)) setPersonAt([planX, planY])
+    if (insideRoom(planX, planY) && headroomAt(planX, planY) >= 1.80 && !hitsItem(planX, planY)) setPersonAt([planX, planY])
   }
 
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
       <Canvas shadows dpr={[1, walk ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42 }}>
         <StillShadows />
-        {walk && <color attach="background" args={['#c9d6df']} />}   {/* daylight outside the glazing */}
+        {whole && <color attach="background" args={['#c9d6df']} />}   {/* daylight; the ground fades into it */}
+        {whole && <fog attach="fog" args={['#c9d6df', 24, 44]} />}
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 15, 5]} intensity={1.2} castShadow
-          shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+          shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-normalBias={0.03}
+          shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} />
         <Environment preset="sunset" />
 
         {/* Center the model on the world origin */}
@@ -1263,6 +1260,8 @@ export default function Cabin3D() {
                   out={seg.out} thick={seg.thick} ext={seg.ext} opacity={wallOpacity}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
+          <Bathroom tile={tile} opacity={wallOpacity} roof={showRoof} onPick={handlePick} />
+          {showRoof && <CeilingLight position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={bathOn} />}
           {showRoof && <DrywallCeiling />}
           {showRoof && <BathroomDrywall />}
           {showRoof && <KitchenSpots on={lightsOn} showFixtures />}
@@ -1276,7 +1275,7 @@ export default function Cabin3D() {
             <boxGeometry args={[FLOOR_SOCKET.size, 0.008, FLOOR_SOCKET.size]} />
             <meshStandardMaterial color="#8d9196" roughness={0.35} metalness={0.7} />
           </mesh>
-          {showRoof && <Roof />}
+          {showRoof && <Exterior />}
           {TRIPLE_PLATES.map(p => (
             <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
               <SocketPlate count={TRIPLE.count} position={[0, TRIPLE.socketH, 0]} />
@@ -1290,18 +1289,18 @@ export default function Cabin3D() {
                        gangs={[{ on: bathOn, toggle: toggleBath }]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}
           <WallSwitch x={STAIR_SWITCH.x} y={STAIR_SWITCH.y} out={1} on={upLights.hall} onToggle={() => toggleUpLight('hall')} />
-          {(showUp || walk) && (
-            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
+          {(showUp || whole) && (
+            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={whole} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
           )}
           {!walk && <Person at={personAt} />}
           </FloorTile.Provider>
         </group>
 
-        <Grid args={[30, 30]} cellColor="#3a4050" sectionColor="#2a3040"
-              position={[0, -0.11, 0]} fadeDistance={28} infiniteGrid />
+        {!whole && <Grid args={[30, 30]} cellColor="#3a4050" sectionColor="#2a3040"
+              position={[0, -0.11, 0]} fadeDistance={28} infiniteGrid />}
         {walk
           ? <WalkControls cx={cx} cy={cy} switches={switches} inputRef={walkInput} isTouch={isTouch} />
-          : <OrbitCam cx={cx} cy={cy} />}
+          : <OrbitCam cx={cx} cy={cy} whole={whole} />}
       </Canvas>
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
                     justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>
@@ -1333,7 +1332,7 @@ export default function Cabin3D() {
         >
           {showRoof ? 'Hide roof' : 'Show roof'}
         </button>
-        {!walk && (
+        {!whole && (
           <button
             onClick={() => setShowUp(u => !u)}
             style={{
