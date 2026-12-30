@@ -5,7 +5,7 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -408,6 +408,20 @@ export default function FloorPlan() {
         <Sideboard px={px} py={py} scale={SCALE} />
         <Couch px={px} py={py} scale={SCALE} />
         <CoffeeTable px={px} py={py} scale={SCALE} />
+        {/* Floor socket under the table; red "?" until its position is measured */}
+        {(() => {
+          const { cx, cy, size, measured } = FLOOR_SOCKET
+          const s = size * SCALE, color = measured ? C.opening : C.bad
+          return (
+            <g>
+              <rect x={px(cx) - s / 2} y={py(cy) - s / 2} width={s} height={s} rx={2} fill="#fff" stroke={color} strokeWidth={1.4} />
+              <circle cx={px(cx) - 2} cy={py(cy)} r={1.1} fill={color} />
+              <circle cx={px(cx) + 2} cy={py(cy)} r={1.1} fill={color} />
+              <text x={px(cx) + 10} y={py(cy) + 20} fill={color} fontSize={9} fontWeight={700}
+                    fontFamily="'Helvetica Neue',Arial,sans-serif">SOCKET{measured ? '' : ' ?'}</text>
+            </g>
+          )
+        })()}
         <Couch px={px} py={py} scale={SCALE} data={ARMCHAIR} />
         <Tv px={px} py={py} scale={SCALE} />
         <Pendant px={px} py={py} scale={SCALE} />

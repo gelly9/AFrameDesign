@@ -19,7 +19,7 @@ import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -1243,6 +1243,11 @@ export default function Cabin3D() {
                                       coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
           <Couch3D />
           <CoffeeTable3D />
+          {/* flush floor socket under the coffee table */}
+          <mesh position={[FLOOR_SOCKET.cx, 0.004, FLOOR_SOCKET.cy]}>
+            <boxGeometry args={[FLOOR_SOCKET.size, 0.008, FLOOR_SOCKET.size]} />
+            <meshStandardMaterial color="#8d9196" roughness={0.35} metalness={0.7} />
+          </mesh>
           <Sideboard3D />
           <Couch3D data={ARMCHAIR} />
           <Tv3D />

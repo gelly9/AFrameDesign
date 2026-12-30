@@ -265,6 +265,15 @@ export const COFFEE = {
   facing: 'northeast',  // aligned with the 45° diagonal
 }
 
+// ── Floor socket ──────────────────────────────────────────────────
+// Power comes up through the floor at the coffee table. POSITION NOT MEASURED:
+// placed under the table for now; set cx/cy and `measured` once known.
+export const FLOOR_SOCKET = {
+  cx: COFFEE.cx + 0.20, cy: COFFEE.cy + 0.20,
+  size: 0.12,
+  measured: false,
+}
+
 // ── Armchair (fourth seat) ────────────────────────────────────────
 // Compact chair beside the couch, its back flat against stud S3's front
 // face, looking toward the TV corner.
