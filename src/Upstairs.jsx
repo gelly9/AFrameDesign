@@ -1,0 +1,368 @@
+import { useMemo, useState } from 'react'
+import * as THREE from 'three'
+import { Canvas } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, JOIST_BOTTOM } from './cabinData.js'
+import { WhitePaint } from './materials'
+
+const FONT = "'Helvetica Neue', Arial, sans-serif"
+const Y1 = U.back.y1, Y2 = U.front.y2            // room faces of the back and front glazing
+const LEN = Y2 - Y1, MID = (Y1 + Y2) / 2
+const HALL_X2 = U.x1 + U.hall.length            // the stairs arrive here
+const DOOR_X1 = U.x1 + U.doorFrom
+const RIDGE_X = (U.x1 + U.x2) / 2                 // center line
+const TAN = Math.tan(U.pitchDeg * Math.PI / 180)
+const CEIL_X1 = RIDGE_X - U.ceilingW / 2, CEIL_X2 = RIDGE_X + U.ceilingW / 2
+const pts = list => list.map(p => new THREE.Vector2(...p))
+const PROFILE = [[U.x1, 0], [U.x2, 0], [CEIL_X2, UP_CEILING], [CEIL_X1, UP_CEILING]]   // room cross-section
+const STAND = 1.80 / TAN   // strip with less than 1.80m headroom
+const area = r => (U.width * (r.y2 - r.y1)).toFixed(1)
+
+// ── 2D plan ───────────────────────────────────────────────────────
+const S = 82, ML = 120, MT = 40
+const px = x => ML + (x - U.x1) * S
+const py = y => MT + (y - Y1) * S
+const INK = '#1e1e1e', GRAY = '#374151', BLUE = '#3a7ca5', RED = '#dc2626'
+
+function Dim({ a, b, at, vertical, label, color = GRAY }) {
+  const p = vertical ? [at, py(a), at, py(b)] : [px(a), at, px(b), at]
+  const mx = (p[0] + p[2]) / 2, my = (p[1] + p[3]) / 2, w = label.length * 6.6 + 8
+  const t = vertical ? [5, 0] : [0, 5]
+  return (
+    <g stroke={color} strokeWidth={1.1}>
+      <line x1={p[0]} y1={p[1]} x2={p[2]} y2={p[3]} />
+      <line x1={p[0] - t[0]} y1={p[1] - t[1]} x2={p[0] + t[0]} y2={p[1] + t[1]} />
+      <line x1={p[2] - t[0]} y1={p[3] - t[1]} x2={p[2] + t[0]} y2={p[3] + t[1]} />
+      <rect x={mx - w / 2} y={my - 8} width={w} height={16} fill="#fff" stroke="none" rx={2} />
+      <text x={mx} y={my + 4} textAnchor="middle" fontSize={12} fontWeight={600} fill={color} stroke="none">{label}</text>
+    </g>
+  )
+}
+
+function Partition({ y, doorW, wall }) {
+  return (
+    <g fill={INK}>
+      <rect x={px(U.x1)} y={py(y)} width={U.doorFrom * S} height={wall * S} />
+      <rect x={px(DOOR_X1 + doorW)} y={py(y)} width={(U.x2 - DOOR_X1 - doorW) * S} height={wall * S} />
+      <rect x={px(DOOR_X1)} y={py(y)} width={doorW * S} height={wall * S} fill="#cfe3ef" stroke={BLUE} />
+    </g>
+  )
+}
+
+function Plan() {
+  const W = U.width * S, H = LEN * S
+  const treads = []
+  for (let x = HALL_X2 + 0.2; x < U.x2; x += 0.2)
+    treads.push(<line key={x} x1={px(x)} y1={py(U.hall.y1)} x2={px(x)} y2={py(U.hall.y2)} stroke="#8b7a63" />)
+  const cx = px(RIDGE_X)
+  const Room = ({ r, name }) => (
+    <text x={cx} y={py((r.y1 + r.y2) / 2)} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1a1a2e">
+      {name}<tspan x={cx} dy={18} fontSize={12} fontWeight={500} fill="#6b7280">{area(r)} m² at floor level</tspan>
+    </text>
+  )
+  const pieces = (r, y) => <>
+    <Dim a={U.x1} b={DOOR_X1} at={y} label={U.doorFrom.toFixed(2)} />
+    <Dim a={DOOR_X1} b={DOOR_X1 + r.doorW} at={y} label={r.doorW.toFixed(2)} color={BLUE} />
+    <Dim a={DOOR_X1 + r.doorW} b={U.x2} at={y} label={(U.x2 - DOOR_X1 - r.doorW).toFixed(2)} />
+  </>
+  return (
+    <svg viewBox={`0 0 ${W + 190} ${H + 130}`} width="100%" style={{ display: 'block' }} fontFamily={FONT}>
+      <rect x={px(U.x1)} y={py(Y1)} width={W} height={H} fill="#efebe0" />
+      {/* under 1.80m headroom */}
+      {[U.x1, U.x2 - STAND].map(x => (
+        <rect key={x} x={px(x)} y={py(Y1)} width={STAND * S} height={H} fill="#c9a26a" opacity={0.2} />
+      ))}
+      {[U.x1 + STAND, U.x2 - STAND].map(x => (
+        <line key={x} x1={px(x)} y1={py(Y1)} x2={px(x)} y2={py(Y2)} stroke="#b58a52" strokeDasharray="6 4" />
+      ))}
+      {/* stairwell */}
+      <rect x={px(HALL_X2)} y={py(U.hall.y1)} width={(U.x2 - HALL_X2) * S} height={(U.hall.y2 - U.hall.y1) * S} fill="#ddd3c1" stroke="#8b7a63" />
+      {treads}
+      <text x={(px(HALL_X2) + px(U.x2)) / 2} y={py((U.hall.y1 + U.hall.y2) / 2) + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#6b5a43">← STAIRS</text>
+      <text x={px(U.x1 + 0.55)} y={py((U.hall.y1 + U.hall.y2) / 2) + 14} textAnchor="middle" fontSize={13} fontWeight={700} fill="#1a1a2e">HALL</text>
+      <Partition {...U.back} y={U.back.y2} />
+      <Partition {...U.front} y={U.hall.y2} />
+      <rect x={px(U.x1)} y={py(Y1)} width={W} height={H} fill="none" stroke={INK} strokeWidth={5} />
+      {/* glazed end walls, with the post in the middle */}
+      {[Y1, Y2].map(y => (
+        <g key={y}>
+          <rect x={px(U.x1)} y={py(y) - 4} width={W} height={8} fill="#cfe3ef" stroke={BLUE} />
+          <rect x={cx - 0.075 * S} y={py(y) - 6} width={0.15 * S} height={12} fill="#8b6f47" stroke="#3d2f1f" />
+        </g>
+      ))}
+      {[U.back.y2 - RAD.d, U.front.y1].map(y => (
+        <rect key={y} x={px(RAD_X - RAD.w / 2)} y={py(y)} width={RAD.w * S} height={RAD.d * S} fill="#2b2e31" />
+      ))}
+      {/* air-conditioners, above head height */}
+      {[U.back.y2 - AC.d, U.front.y1].map(y => (
+        <g key={y}>
+          <rect x={px(RIDGE_X - AC.w / 2)} y={py(y)} width={AC.w * S} height={AC.d * S} fill="#1f2021" stroke={INK} />
+          <text x={px(RIDGE_X)} y={py(y + AC.d / 2) + 3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff">AC</text>
+        </g>
+      ))}
+      <Room r={U.back} name="BACK ROOM" />
+      <Room r={U.front} name="FRONT ROOM" />
+      <Dim a={U.x1} b={U.x2} at={py(Y1) - 20} label={`${U.width.toFixed(2)} m`} />
+      {pieces(U.back, py(U.back.y2) - 30)}
+      {pieces(U.front, py(U.front.y1) + 30)}
+      <Dim a={U.x1} b={HALL_X2} at={py(U.hall.y1) + 16} label={U.hall.length.toFixed(2)} />
+      {[U.back, U.hall, U.front].map(r => (
+        <Dim key={r.y1} vertical a={r.y1} b={r.y2} at={px(U.x1) - 34} label={`${(r.y2 - r.y1).toFixed(2)} m`} />
+      ))}
+      {[[U.back.y2, U.back.wall], [U.hall.y2, U.front.wall]].map(([y, t]) => (
+        <text key={y} x={px(U.x2) + 10} y={py(y + t / 2) + 4} fontSize={12} fontWeight={600} fill={GRAY}>{t.toFixed(2)} m</text>
+      ))}
+      <text x={cx} y={py(Y2) + 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={BLUE}>ENTRANCE SIDE</text>
+      <text x={cx} y={py(Y2) + 46} textAnchor="middle" fontSize={11} fill="#8a6a3a">Shaded: less than 1.80 m headroom (estimated slope)</text>
+      <text x={cx} y={py(Y2) + 64} textAnchor="middle" fontSize={11} fontWeight={600} fill={RED}>? From photos, not measured: ceiling height, window bars, slope, door side</text>
+    </svg>
+  )
+}
+
+// ── 3D ────────────────────────────────────────────────────────────
+// Partition filling the room cross-section, with a door cut out.
+function Partition3D({ y, thick, doorW, opacity }) {
+  const geo = useMemo(() => {
+    // the door is a notch in the outline, so no sill is left on the floor
+    const [a, b, ...top] = PROFILE
+    const x2 = DOOR_X1 + doorW
+    const s = new THREE.Shape(pts([a, [DOOR_X1, 0], [DOOR_X1, U.doorH], [x2, U.doorH], [x2, 0], b, ...top]))
+    return new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false })
+  }, [thick, doorW])
+  return (
+    <mesh geometry={geo} position={[0, 0, y]} castShadow receiveShadow>
+      <WhitePaint side={THREE.DoubleSide}
+                            transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
+    </mesh>
+  )
+}
+
+const TRIM = 0.02   // thickness of the stairwell lining, set into the floor edge
+
+function UpFloor() {
+  const geo = useMemo(() => {
+    const rect = (C, x1, y1, x2, y2) => new C([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(p => new THREE.Vector2(...p)))
+    const s = rect(THREE.Shape, U.x1, Y1, U.x2, Y2)
+    s.holes.push(rect(THREE.Path, HALL_X2 - TRIM, U.hall.y1 - TRIM, U.x2 - 0.001, U.hall.y2 + TRIM))
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false })
+    g.rotateX(Math.PI / 2)                       // plan y → world z, thickness downward
+    return g
+  }, [])
+  return <mesh geometry={geo} receiveShadow><meshStandardMaterial color="#b98f5e" roughness={0.8} side={THREE.DoubleSide} /></mesh>
+}
+
+function Slope({ side, opacity }) {
+  const run = (U.width - U.ceilingW) / 2, len = Math.hypot(run, UP_CEILING)
+  const foot = side < 0 ? U.x1 : U.x2, top = side < 0 ? CEIL_X1 : CEIL_X2
+  return (
+    <mesh position={[(foot + top) / 2, UP_CEILING / 2, MID]} rotation={[0, 0, -side * Math.atan2(UP_CEILING, run)]}>
+      <boxGeometry args={[len, 0.02, LEN]} />
+      <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={THREE.DoubleSide} />
+    </mesh>
+  )
+}
+
+function FlatCeiling({ opacity }) {
+  return (
+    <mesh position={[RIDGE_X, UP_CEILING + 0.01, MID]}>
+      <boxGeometry args={[U.ceilingW, 0.02, LEN]} />
+      <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
+    </mesh>
+  )
+}
+
+// Glazed end wall: black frame with three panes on each side of a timber post.
+// `y` is the room face; `out` points outside.
+function GlassGable({ y, out }) {
+  const g = U.glazing
+  const geo = useMemo(() => {
+    const s = new THREE.Shape(pts(PROFILE))
+    const side = g.frame / Math.sin(U.pitchDeg * Math.PI / 180)      // sloped frame, measured level
+    const inner = U.width / 2 - g.post / 2 - 0.08                    // slope foot → pane edge by the post
+    const tiers = [
+      [g.frame, g.bars[0] - g.barH / 2],
+      [g.bars[0] + g.barH / 2, g.bars[1] - g.barH / 2],
+      [g.bars[1] + g.barH / 2, Math.min(UP_CEILING - 0.05, (inner - side) * TAN)],
+    ]
+    for (const [a, b] of tiers) {
+      const p = [[side + a / TAN, a], [inner, a], [inner, b], [side + b / TAN, b]]
+      s.holes.push(new THREE.Path(pts(p.map(([d, h]) => [U.x1 + d, h]))))
+      s.holes.push(new THREE.Path(pts(p.map(([d, h]) => [U.x2 - d, h]))))
+    }
+    return new THREE.ExtrudeGeometry(s, { depth: g.thick, bevelEnabled: false })
+  }, [g])
+  const glass = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(pts(PROFILE))), [])
+  return (
+    <group>
+      <mesh geometry={geo} position={[0, 0, out < 0 ? y - g.thick : y]} castShadow>
+        <meshStandardMaterial color="#16181a" roughness={0.5} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={glass} position={[0, 0, y + out * g.thick / 2]}>
+        <meshStandardMaterial color="#cfe3ee" transparent opacity={0.14} roughness={0.05} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      {/* timber post on the room side of the frame */}
+      <mesh position={[RIDGE_X, UP_CEILING / 2, y - out * 0.03]} castShadow>
+        <boxGeometry args={[g.post, UP_CEILING - 0.002, 0.08]} />
+        <meshStandardMaterial color="#c08a4e" roughness={0.75} />
+      </mesh>
+    </group>
+  )
+}
+
+// Upright column radiator on a partition; `y` is the wall face, `out` points
+// into the room.
+const RAD_X = DOOR_X1 - RAD.fromDoor - RAD.w / 2
+function Radiator({ y, out }) {
+  const n = 7, pitch = RAD.w / n, z = y + out * (RAD.d - 0.025)
+  const mat = <meshStandardMaterial color="#2b2e31" roughness={0.45} metalness={0.3} />
+  const mid = RAD.fromFloor + RAD.h / 2
+  return (
+    <group position={[RAD_X, 0, z]}>
+      {Array.from({ length: n }, (_, i) => (
+        <mesh key={i} position={[(i - (n - 1) / 2) * pitch, mid, 0]} castShadow>
+          <boxGeometry args={[pitch - 0.016, RAD.h, 0.05]} />{mat}
+        </mesh>
+      ))}
+      {/* headers, wall brackets, pipes to the floor */}
+      {[0.06, RAD.h - 0.06].map(h => (
+        <mesh key={h} position={[0, RAD.fromFloor + h, -out * 0.03]}>
+          <boxGeometry args={[RAD.w - 0.02, 0.05, 0.05]} />{mat}
+        </mesh>
+      ))}
+      {[-1, 1].map(k => (
+        <mesh key={k} position={[k * (RAD.w / 2 - 0.04), RAD.fromFloor / 2, 0]}>
+          <cylinderGeometry args={[0.009, 0.009, RAD.fromFloor, 12]} />
+          <meshStandardMaterial color="#b9bdc2" roughness={0.35} metalness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// Wall-mounted air-conditioner; `y` is the wall face, `out` points into the room.
+function AirCon({ y, out }) {
+  return (
+    <group position={[RIDGE_X, AC.bottom + AC.h / 2, y + out * AC.d / 2]}>
+      <mesh castShadow>
+        <boxGeometry args={[AC.w, AC.h, AC.d]} />
+        <meshStandardMaterial color="#1f2021" roughness={0.6} />
+      </mesh>
+      {/* outlet flap along the lower front edge, seam above it, status light */}
+      <mesh position={[0, -AC.h / 2 + 0.03, out * (AC.d / 2 - 0.012)]} rotation={[-out * 0.5, 0, 0]}>
+        <boxGeometry args={[AC.w - 0.08, 0.05, 0.03]} />
+        <meshStandardMaterial color="#0c0d0e" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, -AC.h / 2 + 0.075, out * AC.d / 2]}>
+        <boxGeometry args={[AC.w - 0.02, 0.004, 0.004]} />
+        <meshStandardMaterial color="#55595d" />
+      </mesh>
+      <mesh position={[AC.w / 2 - 0.08, -0.01, out * AC.d / 2]}>
+        <boxGeometry args={[0.02, 0.006, 0.004]} />
+        <meshStandardMaterial color="#7fd6a0" emissive="#7fd6a0" emissiveIntensity={0.8} />
+      </mesh>
+    </group>
+  )
+}
+
+// White lining of the floor build-up around the stairwell, its faces flush with
+// the hall walls above (and, on the back side, the step wall below).
+function StairwellTrim() {
+  const h = UP_FLOOR - JOIST_BOTTOM, t = TRIM
+  const box = (x1, x2, y1, y2, key) => (
+    <mesh key={key} position={[(x1 + x2) / 2, -h / 2, (y1 + y2) / 2]}>
+      <boxGeometry args={[x2 - x1, h, y2 - y1]} />
+      <WhitePaint />
+    </mesh>
+  )
+  return [
+    box(HALL_X2, U.x2, U.hall.y1 - t, U.hall.y1, 'n'),
+    box(HALL_X2, U.x2, U.hall.y2, U.hall.y2 + t, 's'),
+    box(HALL_X2 - t, HALL_X2, U.hall.y1, U.hall.y2, 'w'),
+    box(U.x2, U.x2 + t, U.hall.y1, U.hall.y2, 'e'),
+  ]
+}
+
+// Pine frame lining a doorway in a partition that starts at plan y.
+function DoorFrame({ y, doorW, wall }) {
+  const t = 0.03, d = wall + 0.03, z = y + wall / 2, x2 = DOOR_X1 + doorW
+  const box = (x, h, w, hh) => (
+    <mesh key={`${x}-${h}`} position={[x, h, z]} castShadow>
+      <boxGeometry args={[w, hh, d]} />
+      <meshStandardMaterial color="#b5793f" roughness={0.75} />
+    </mesh>
+  )
+  return [
+    box(DOOR_X1 + t / 2, U.doorH / 2, t, U.doorH),
+    box(x2 - t / 2, U.doorH / 2, t, U.doorH),
+    box((DOOR_X1 + x2) / 2, U.doorH - t / 2, doorW - 2 * t, t),
+  ]
+}
+
+// The upper floor in plan coords, standing on y = 0.
+export function UpstairsModel({ solid = false, slopes = true }) {
+  const o = solid ? 1 : 0.35
+  return (
+    <group>
+      <UpFloor />
+      <StairwellTrim />
+      <GlassGable y={Y1} out={-1} />
+      <GlassGable y={Y2} out={1} />
+      <Partition3D y={U.back.y2} thick={U.back.wall} doorW={U.back.doorW} opacity={solid ? 1 : 0.9} />
+      <Partition3D y={U.hall.y2} thick={U.front.wall} doorW={U.front.doorW} opacity={solid ? 1 : 0.9} />
+      <AirCon y={U.back.y2} out={-1} />
+      <AirCon y={U.front.y1} out={1} />
+      <Radiator y={U.back.y2} out={-1} />
+      <Radiator y={U.front.y1} out={1} />
+      <DoorFrame y={U.back.y2} doorW={U.back.doorW} wall={U.back.wall} />
+      <DoorFrame y={U.hall.y2} doorW={U.front.doorW} wall={U.front.wall} />
+      {slopes && <><Slope side={-1} opacity={o} /><Slope side={1} opacity={o} /><FlatCeiling opacity={o} /></>}
+    </group>
+  )
+}
+
+function Scene({ roof }) {
+  const zMid = (U.hall.y1 + U.hall.y2) / 2, hallW = U.hall.y2 - U.hall.y1
+  return (
+    <group position={[-RIDGE_X, 0, -MID]}>
+      <UpstairsModel slopes={roof} />
+      {/* top of the stairs, schematic */}
+      {Array.from({ length: 7 }, (_, i) => (
+        <mesh key={i} position={[HALL_X2 + 0.1 + i * 0.2, -0.27 * (i + 1), zMid]} castShadow>
+          <boxGeometry args={[0.25, 0.05, hallW - 0.16]} />
+          <meshStandardMaterial color="#c9a26a" roughness={0.6} />
+        </mesh>
+      ))}
+      {/* 1.80m figure in the front room */}
+      <group position={[RIDGE_X, 0, 6.2]}>
+        <mesh position={[0, 0.77, 0]} castShadow><capsuleGeometry args={[0.17, 1.2, 6, 16]} /><meshStandardMaterial color="#3f5d73" /></mesh>
+        <mesh position={[0, 1.68, 0]} castShadow><sphereGeometry args={[0.12, 20, 20]} /><meshStandardMaterial color="#caa07a" /></mesh>
+      </group>
+    </group>
+  )
+}
+
+export default function Upstairs() {
+  const [roof, setRoof] = useState(true)
+  return (
+    <div style={{ padding: 24, fontFamily: FONT }}>
+      <h1 style={{ margin: '0 0 4px', fontSize: 24, color: '#1a1a2e' }}>Upstairs</h1>
+      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 20, alignItems: 'start' }}>
+        <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}><Plan /></div>
+        <div style={{ height: '80vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
+          <Canvas shadows camera={{ position: [8.5, 7.5, 9.5], fov: 42 }}>
+            <ambientLight intensity={0.9} />
+            <directionalLight position={[6, 12, 5]} intensity={1.3} castShadow shadow-normalBias={0.04} shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
+            <Scene roof={roof} />
+            <OrbitControls target={[0, 0.8, 0]} minDistance={2.5} maxDistance={20} />
+          </Canvas>
+          <button onClick={() => setRoof(r => !r)} style={{
+            position: 'absolute', top: 16, right: 16, padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+            border: '1px solid rgba(255,255,255,0.15)', background: roof ? '#9ec8e0' : 'rgba(0,0,0,0.45)',
+            color: roof ? '#1a1f2a' : '#cbd5e1', fontSize: 12, fontWeight: 600,
+          }}>{roof ? 'Hide slopes' : 'Show slopes'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

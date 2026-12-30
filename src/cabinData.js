@@ -153,16 +153,22 @@ export const STUDS = [
 // 1.00m wide × 2.50m run, running horizontally. Starts low at the
 // terrace door (right end) and ascends to the LEFT. Sits against the
 // inner step wall (top edge at y = STEP_Y); right edge 1.30m from right wall.
+// The top lands on the edge of the upstairs hall. The run follows from that and
+// the 1.30m start — NOT MEASURED on the floor (the first sketch model had 2.50).
+export const UP_WIDTH = 3.78                           // upstairs, between the slopes at floor level
+export const UP_X1 = (W_BOTTOM - UP_WIDTH) / 2         // ESTIMATE: centered on the house
+export const UP_HALL_LENGTH = 1.92
+const STAIR_RUN = W_BOTTOM - 1.30 - (UP_X1 + UP_HALL_LENGTH)   // 2.03
 export const STAIR = {
   width: 1.00,                       // extent across travel (y)
-  run:   2.50,                       // extent along travel (x)
+  run:   STAIR_RUN,                  // extent along travel (x)
   gapFromRightWall: 1.30,            // right edge offset left of W_BOTTOM
-  treadDepth: 0.25,                  // tread spacing
+  treadDepth: STAIR_RUN / 10,        // tread spacing (10 steps)
   ascend: 'left',                    // rises toward the left (door is on the right)
 }
 // Derived footprint (plan coords)
 export const STAIR_X2 = W_BOTTOM - STAIR.gapFromRightWall               // 5.42 (right)
-export const STAIR_X1 = STAIR_X2 - STAIR.run                            // 2.92 (left)
+export const STAIR_X1 = STAIR_X2 - STAIR.run                            // 3.39 (left)
 export const STAIR_Y1 = STEP_Y                                         // 3.16 (against inner wall)
 export const STAIR_Y2 = STAIR_Y1 + STAIR.width                          // 4.16 (bottom)
 
@@ -364,3 +370,46 @@ export const FLOOR_OPTIONS = [
 
 // ── Total floor area (m²) ─────────────────────────────────────────
 export const FLOOR_AREA = W_TOP * H_LEFT + STEP_W * H_RIGHT
+
+// ── Upstairs ──────────────────────────────────────────────────────
+// Two rooms with a hall between them, from a hand sketch. Same plan coords as
+// the ground floor. MEASURED: room depths, hall size, wall pieces, doors.
+// The large room's wall is 20cm. The small room's is thicker, because it had to
+// be brought flush with the inner step wall below it; it stands right on top of
+// that wall, so it gets the same 24cm. End to end the rooms are then 8.35m, so
+// both glazed ends sit within the 20cm outer walls (8.48m over the outside).
+// The larger room is on the left going up, i.e. at the front.
+const UP_BACK = 3.00, UP_HALL = 1.16, UP_FRONT = 3.75
+const UP_BACK_WALL = STEP_WALL_THICK                   // 0.24
+const UP_BACK_Y2 = STEP_Y - UP_BACK_WALL               // 2.92
+const UP_FRONT_WALL = 0.20                             // confirmed
+const UP_FRONT_Y1 = STEP_Y + UP_HALL + UP_FRONT_WALL   // 4.52
+// Top of the upstairs floor: joists plus 5cm of flooring (ESTIMATE).
+export const UP_FLOOR = JOIST_BOTTOM + JOIST.height + 0.05   // 2.70
+export const UPSTAIRS = {
+  x1: UP_X1, x2: UP_X1 + UP_WIDTH, width: UP_WIDTH,
+  back:  { y1: UP_BACK_Y2 - UP_BACK, y2: UP_BACK_Y2, doorW: 0.81, wall: UP_BACK_WALL },
+  hall:  { y1: STEP_Y, y2: STEP_Y + UP_HALL, length: UP_HALL_LENGTH },
+  front: { y1: UP_FRONT_Y1, y2: UP_FRONT_Y1 + UP_FRONT, doorW: 0.82, wall: UP_FRONT_WALL },
+  // Wall piece from the far (hall) end to the doors. ASSUMPTION: the 1.17 is at
+  // the end away from the stairs, the only way the doors open off the hall.
+  doorFrom: 1.17,
+  doorH: 2.00,                                         // ESTIMATE
+  pitchDeg: ROOF_PITCH_DEG,                            // ESTIMATE; the slopes start at the floor (photo)
+  // From site photos of both rooms, scaled off the 15cm post (±10cm, NOT MEASURED):
+  ceilingW: 0.45,                                      // flat strip along the top
+  // Both end walls are fully glazed, split by a timber post and two bars.
+  glazing: { bars: [0.88, 1.87], barH: 0.14, frame: 0.09, thick: 0.07, post: 0.15 },
+}
+// Upright radiators, one per room, on the partition's 1.17m piece beside the
+// door. The slope limits the height there: the outer top corner clears it by 4cm.
+export const UP_RADIATOR = { w: 0.40, h: 1.00, d: 0.10, fromFloor: 0.12, fromDoor: 0.08 }
+// Air-conditioner indoor units, one per room, on the partition above the door.
+// Centered under the ridge, not on the door: over the door's middle the slope
+// would cut the corner off. Size: Daikin Stylish (FTXA), the smallest unit found
+// that also comes in black.
+export const UP_AC = { w: 0.798, h: 0.295, d: 0.189, bottom: 2.06 }
+export const UP_CEILING = (UP_WIDTH - UPSTAIRS.ceilingW) / 2 * Math.tan(UPSTAIRS.pitchDeg * Math.PI / 180)   // 2.88
+// Headroom above the upstairs floor at plan x.
+export const upHeadroom = x =>
+  Math.max(0, Math.min(UP_CEILING, Math.min(x - UPSTAIRS.x1, UPSTAIRS.x2 - x) * Math.tan(UPSTAIRS.pitchDeg * Math.PI / 180)))

@@ -18,9 +18,11 @@ import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture } from './floorTiles'
+import { TrueColorMaterial, WhitePaint } from './materials'
+import { UpstairsModel } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, UP_FLOOR, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -139,26 +141,6 @@ function hitsItem(x, y) {
 
 // ── Extruded L-shape floor ────────────────────────────────────────
 const FloorTile = createContext(FLOOR_OPTIONS[0])
-// Matte material whose color reads true. The sunset environment map tints
-// surfaces (blue from above, pink from the sides), so its share is kept low and
-// replaced by a neutral fill (emissive). envMapIntensity only applies to a
-// material's own envMap, not to scene.environment, and that loads late, hence
-// the useFrame.
-function TrueColorMaterial({ map = null, color = '#ffffff', fill = 0.3, ...props }) {
-  const ref = useRef()
-  useFrame(({ scene }) => {
-    const m = ref.current
-    if (m && m.envMap !== scene.environment) { m.envMap = scene.environment; m.needsUpdate = true }
-  })
-  return (
-    <meshStandardMaterial ref={ref} map={map} color={color} roughness={0.85} envMapIntensity={0.12}
-                          emissive={color} emissiveMap={map} emissiveIntensity={fill} {...props} />
-  )
-}
-
-// White paint: every wall, the sloped lining and the ceiling.
-const WhitePaint = props => <TrueColorMaterial color="#ffffff" fill={0.42} roughness={0.95} {...props} />
-
 // Plain tile color, for the bits of floor carried through door openings.
 function FloorPatchMaterial() {
   return <TrueColorMaterial color={useContext(FloorTile).color} />
@@ -510,17 +492,17 @@ function RecessedOpening({ op, outward }) {
 // and rises toward the left.
 function Staircase() {
   const nSteps  = Math.round(STAIR.run / STAIR.treadDepth)
-  const rise    = WALL_HEIGHT / nSteps
+  const rise    = UP_FLOOR / nSteps
   const zMid    = (STAIR_Y1 + STAIR_Y2) / 2
   const TREAD_T = 0.05
   const OVERHANG = 0.05
   const STEEL = '#34383d'
   const OAK   = '#c9a26a'
 
-  // Central inclined steel spine: bottom-right (floor) → top-left (wall height)
+  // Central inclined steel spine: bottom-right (floor) → top-left (upper floor)
   const x1 = STAIR_X2, x2 = STAIR_X1
-  const len = Math.hypot(x2 - x1, WALL_HEIGHT)
-  const ang = Math.atan2(WALL_HEIGHT, x2 - x1)
+  const len = Math.hypot(x2 - x1, UP_FLOOR)
+  const ang = Math.atan2(UP_FLOOR, x2 - x1)
 
   const parts = []
   for (let i = 0; i < nSteps; i++) {
@@ -545,7 +527,7 @@ function Staircase() {
   return (
     <group>
       {/* steel spine */}
-      <mesh position={[(x1 + x2) / 2, WALL_HEIGHT / 2, zMid]} rotation={[0, 0, ang]} castShadow>
+      <mesh position={[(x1 + x2) / 2, UP_FLOOR / 2 - 0.13, zMid]} rotation={[0, 0, ang]} castShadow>
         <boxGeometry args={[len, 0.20, 0.16]} />
         <meshStandardMaterial color={STEEL} metalness={0.6} roughness={0.4} />
       </mesh>
@@ -674,10 +656,11 @@ function DrywallCeiling() {
   }
   // end panel: from the last joist out to the start of the stairwell
   const lastEdge = ys[ys.length - 1] - JOIST.width / 2
-  if (lastEdge > STAIR_Y2) {
+  const wellY2 = UPSTAIRS.hall.y2                       // the stairwell is as wide as the hall
+  if (lastEdge > wellY2) {
     panels.push(
-      <mesh key="stairend" position={[xMid, cy, (lastEdge + STAIR_Y2) / 2]} receiveShadow>
-        <boxGeometry args={[len, thick, lastEdge - STAIR_Y2]} />
+      <mesh key="stairend" position={[xMid, cy, (lastEdge + wellY2) / 2]} receiveShadow>
+        <boxGeometry args={[len, thick, lastEdge - wellY2]} />
         <WhitePaint />
       </mesh>
     )
@@ -761,9 +744,10 @@ function StairLinkDrywall() {
   )
   return (
     <group>
-      {panel(xW, STAIR_X1, STAIR_Y1, STAIR_Y2, cyRecess, 'west')}        {/* alongside the stairwell */}
+      {panel(xW, STAIR_X1, STAIR_Y1, UPSTAIRS.hall.y2, cyRecess, 'west')}        {/* alongside the stairwell */}
       {panel(xW, W_TOP, bathSouth, STEP_Y, cyRecess, 'step')}             {/* bathroom → inner step */}
-      {panel(xE, W_BOTTOM, STAIR_Y2, H_LEFT, cyFlush, 'east')}           {/* B2 → right wall (kitchen) */}
+      {panel(xE, W_BOTTOM, UPSTAIRS.hall.y2, H_LEFT, cyFlush, 'east')}           {/* B2 → right wall (kitchen) */}
+      {panel(UPSTAIRS.x2, W_BOTTOM, STAIR_Y1, UPSTAIRS.hall.y2, cyRecess, 'foot')} {/* past the end of the stairwell */}
     </group>
   )
 }
@@ -1016,7 +1000,7 @@ function OrbitCam({ cx, cy }) {
     // keep the orbit target within the house footprint so it can't drift off
     c.target.x = Math.max(-cx, Math.min(cx, c.target.x))
     c.target.z = Math.max(-cy, Math.min(cy, c.target.z))
-    c.target.y = Math.max(0, Math.min(WALL_HEIGHT, c.target.y))
+    c.target.y = Math.max(0, Math.min(UP_FLOOR + 1, c.target.y))
   }
   return (
     <OrbitControls ref={ref} makeDefault target={[0, 1, 0]} onChange={clamp}
@@ -1031,12 +1015,29 @@ function onStair(x, y) {
   return x >= STAIR_X1 && x <= STAIR_X2 && y >= STAIR_Y1 && y <= STAIR_Y2
 }
 
-// Floor height under the walk camera: 0 on the slab, rising along the stair
-// ramp (low at the right/terrace end → WALL_HEIGHT at the top-left).
-function groundHeight(x, y) {
-  if (!onStair(x, y)) return 0
-  const t = (STAIR_X2 - x) / STAIR.run        // 0 at the bottom → 1 at the top
-  return Math.max(0, Math.min(WALL_HEIGHT, t * WALL_HEIGHT))
+// Floor height under the walk camera, which is currently at height `from`: on
+// the stairs it follows the ramp (low at the right/terrace end → upper floor at
+// the left); elsewhere it stays on the level it is on.
+const isUp = from => from > UP_FLOOR / 2
+function groundHeight(x, y, from) {
+  if (!onStair(x, y)) return isUp(from) ? UP_FLOOR : 0
+  return (STAIR_X2 - x) / STAIR.run * UP_FLOOR
+}
+
+// Walk collision upstairs: the hall and stairwell, the two rooms, and the two
+// doorways joining them.
+function walkClearUp(x, y) {
+  const { back, hall, front, doorFrom, x1 } = UPSTAIRS
+  const inHall = y >= hall.y1 + 0.075 && y <= hall.y2 - 0.075
+  if (inHall && onStair(x, y)) return true
+  if (x > STAIR_X1 && inHall) return false
+  if (upHeadroom(x) < 1.75) return false
+  const inDoor = r => x >= x1 + doorFrom + 0.15 && x <= x1 + doorFrom + r.doorW - 0.15
+  return inHall
+    || (y >= back.y1 + 0.25 && y <= back.y2 - 0.18)
+    || (y >= front.y1 + 0.18 && y <= front.y2 - 0.25)
+    || (inDoor(back)  && y > back.y2 - 0.2  && y < hall.y1 + 0.1)
+    || (inDoor(front) && y > hall.y2 - 0.1  && y < front.y1 + 0.2)
 }
 
 // Walk collision: inside the walls and clear of furniture (a camera is a
@@ -1071,12 +1072,14 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   const SPEED = 2.4   // m/s
   const TURN = 1.8    // rad/s
   const yaw = useRef(0), pitch = useRef(0)
+  const ground = useRef(0)                 // floor height under the camera
   const applyLook = () =>
     camera.quaternion.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'))
 
   useEffect(() => {
     for (const k in inputRef.current) inputRef.current[k] = false   // clear stale held keys
     // start in the open lane between couch and dining, looking into the room
+    ground.current = 0
     camera.position.set(4.0 - cx, EYE, 7.3 - cy)
     if (isTouch) { yaw.current = 0; pitch.current = 0; applyLook() }
     else camera.lookAt(4.0 - cx, EYE, 4.8 - cy)
@@ -1158,19 +1161,19 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
         dir.normalize().multiplyScalar(f * SPEED * delta)
         const step = (dx, dz) => {
           const nx = camera.position.x + dx, nz = camera.position.z + dz
-          if (!walkClear(nx + cx, nz + cy)) return false
+          const curG = ground.current
+          if (!(isUp(curG) ? walkClearUp : walkClear)(nx + cx, nz + cy)) return false
           // only allow a small height change per step, so you can't hop onto
           // an elevated tread from the side — you must walk up from the bottom.
-          const curG = groundHeight(camera.position.x + cx, camera.position.z + cy)
-          const newG = groundHeight(nx + cx, nz + cy)
+          const newG = groundHeight(nx + cx, nz + cy, curG)
           if (Math.abs(newG - curG) > 0.30) return false
-          camera.position.x = nx; camera.position.z = nz; return true
+          camera.position.x = nx; camera.position.z = nz; ground.current = newG; return true
         }
         if (!step(dir.x, dir.z)) { step(dir.x, 0); step(0, dir.z) }
       }
     }
-    // ride the stair ramp (or stay at eye height on the flat slab)
-    camera.position.y = groundHeight(camera.position.x + cx, camera.position.z + cy) + EYE
+    // ride the stair ramp (or stay at eye height on the current floor)
+    camera.position.y = ground.current + EYE
   })
 
   return isTouch ? null : <PointerLockControls />
@@ -1199,6 +1202,7 @@ export default function Cabin3D() {
   const [tileIdx, setTileIdx] = useState(0)
   const tile = FLOOR_OPTIONS[tileIdx]
   const [showRoof, setShowRoof] = useState(false)
+  const [showUp, setShowUp] = useState(false)
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
   const [diningOn, setDiningOn] = useState(true)
@@ -1232,6 +1236,7 @@ export default function Cabin3D() {
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
       <Canvas shadows camera={{ position: [9, 9, 11], fov: 42 }}>
+        {walk && <color attach="background" args={['#c9d6df']} />}   {/* daylight outside the glazing */}
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 15, 5]} intensity={1.2} castShadow
           shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
@@ -1282,6 +1287,9 @@ export default function Cabin3D() {
           <Couch3D data={ARMCHAIR} />
           <Tv3D />
           {showRoof && <Roof />}
+          {(showUp || walk) && (
+            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} /></group>
+          )}
           {!walk && <Person at={personAt} />}
           {showDims && <Dimensions />}
           {showDims && <StudWallDims />}
@@ -1324,6 +1332,22 @@ export default function Cabin3D() {
           }}
         >
           {showRoof ? 'Hide roof' : 'Show roof'}
+        </button>
+        <button
+          onClick={() => setShowUp(u => !u)}
+          disabled={walk}
+          title={walk ? 'Always shown while walking' : undefined}
+          style={{
+            pointerEvents: 'auto',
+            padding: '7px 14px', borderRadius: 6, cursor: walk ? 'default' : 'pointer',
+            border: '1px solid rgba(255,255,255,0.15)',
+            background: showUp || walk ? '#d9b382' : 'rgba(0,0,0,0.45)',
+            color: showUp || walk ? '#1a1f2a' : '#cbd5e1',
+            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          {walk ? 'Upstairs: take the stairs' : showUp ? 'Hide upstairs' : 'Show upstairs'}
         </button>
         <button
           onClick={() => setTileIdx(i => (i + 1) % FLOOR_OPTIONS.length)}

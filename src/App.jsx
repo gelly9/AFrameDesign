@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import FloorPlan from './FloorPlan'
 import Cabin3D from './Cabin3D'
+import Upstairs from './Upstairs'
 import BayConcepts from './BayConcepts'
 
 const TABS = [
   { id: 'plan', label: 'Floor Plan' },
   { id: '3d',   label: '3D View'    },
+  { id: 'up',   label: 'Upstairs'   },
   { id: 'bay',  label: 'Bay Ideas'  },
 ]
 
@@ -43,6 +45,7 @@ export default function App() {
       <div style={{ padding: view === '3d' ? '24px' : 0, position: 'relative' }}>
         {view === 'plan' && <FloorPlan />}
         {view === '3d'   && <Cabin3D />}
+        {view === 'up'   && <Upstairs />}
         {view === 'bay'  && <BayConcepts />}
       </div>
     </div>
