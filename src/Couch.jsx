@@ -1,35 +1,27 @@
-import { COUCH } from './cabinData.js'
+import { COUCH as C } from './cabinData.js'
 
-const BACK_T = 0.18   // backrest depth (m)
+const LINE = '#8a7d66'
 
-// facing → clockwise rotation of the canonical (faces-south) drawing
-export const COUCH_ROT2D = {
-  south: 0, west: 90, north: 180, east: 270,
-  southwest: 45, southeast: 315, northwest: 135, northeast: 225,
-}
-
-// Standalone 2D top-down couch (or armchair, via `data`). Drawn canonically facing SOUTH (backrest
-// on the north/top edge), then rotated about its center to face `facing`.
-export default function Couch({ px, py, scale, data = COUCH }) {
-  const { cx, cy, w, d, armW, seats, fabric, fabricDk, facing } = data
-  const W = w * scale, D = d * scale
-  const arm = armW * scale
-  const back = BACK_T * scale
-  const x0 = -W / 2, y0 = -D / 2
-  const seatX = x0 + arm, seatW = W - 2 * arm
-  const seatY = y0 + back, seatH = D - back
-  const cushions = Array.from({ length: seats }, (_, i) => (
-    <rect key={i} x={seatX + (seatW / seats) * i + 2} y={seatY + 2}
-          width={seatW / seats - 4} height={seatH - 4} rx={3}
-          fill={fabric} stroke={fabricDk} strokeWidth={1} />
-  ))
+// L-shaped couch on the 2D plan.
+export default function Couch({ px, py, scale }) {
+  const { x1, x2, y1, y2, d, backT, armW, longSeats, shortSeats, fabric, fabricDk } = C
+  const xi = x2 - d, yi = y1 + d
+  const box = (ax, ay, bx, by, fill, key) => (
+    <rect key={key} x={px(ax)} y={py(ay)} width={(bx - ax) * scale} height={(by - ay) * scale}
+          rx={3} fill={fill} stroke={LINE} strokeWidth={1} />
+  )
+  const longW = (xi - x1 - armW) / longSeats, shortW = (y2 - armW - yi) / shortSeats
   return (
-    <g transform={`translate(${px(cx)},${py(cy)}) rotate(${COUCH_ROT2D[facing] ?? 0})`}>
-      <rect x={x0} y={y0} width={W} height={D} rx={6} fill={fabricDk} stroke="#7d715d" strokeWidth={1.4} />
-      <rect x={x0} y={y0} width={W} height={back} fill={fabricDk} />
-      <rect x={x0} y={y0} width={arm} height={D} rx={4} fill={fabricDk} />
-      <rect x={x0 + W - arm} y={y0} width={arm} height={D} rx={4} fill={fabricDk} />
-      {cushions}
+    <g>
+      {box(x1, y1, x2, y1 + backT, fabricDk)}
+      {box(x2 - backT, y1, x2, y2, fabricDk)}
+      {box(x1, y1 + backT, x1 + armW, yi, fabricDk)}
+      {box(xi, y2 - armW, x2 - backT, y2, fabricDk)}
+      {Array.from({ length: longSeats }, (_, i) =>
+        box(x1 + armW + i * longW, y1 + backT, x1 + armW + (i + 1) * longW, yi, fabric, `l${i}`))}
+      {box(xi, y1 + backT, x2 - backT, yi, fabric)}
+      {Array.from({ length: shortSeats }, (_, i) =>
+        box(xi, yi + i * shortW, x2 - backT, yi + (i + 1) * shortW, fabric, `s${i}`))}
     </g>
   )
 }

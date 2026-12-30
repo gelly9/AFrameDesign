@@ -1,60 +1,65 @@
-import { COUCH } from './cabinData.js'
+import { RoundedBox } from '@react-three/drei'
+import { COUCH as C } from './cabinData.js'
+import { TrueColorMaterial } from './materials'
 
-const LEG_H  = 0.12
-const BASE_H = 0.20         // seat frame, on the legs
-const CUSHION_H = 0.12      // seat top at 0.44m
-const ARM_H  = 0.58
-const BACK_T = 0.18
-const LEG       = '#a9773f'
+const LEG_H = 0.12
+const SEAT  = 0.32           // top of the seat frame
+const CUSHION_H = 0.12       // seat top at 0.44m
+const ARM_H = 0.58
+const LEG   = '#a9773f'
 
-// facing → rotation about Y of the canonical (faces-south, +z) couch
-const ROT_Y = {
-  south: 0, west: -Math.PI / 2, north: Math.PI, east: Math.PI / 2,
-  southwest: -Math.PI / 4, southeast: Math.PI / 4,
-  northwest: -3 * Math.PI / 4, northeast: 3 * Math.PI / 4,
+// Box between two plan corners, from height h1 to h2.
+function Part({ x1, y1, x2, y2, h1, h2, color, r = 0 }) {
+  const args = [x2 - x1, h2 - h1, y2 - y1], position = [(x1 + x2) / 2, (h1 + h2) / 2, (y1 + y2) / 2]
+  const paint = <TrueColorMaterial color={color} roughness={0.9} />
+  return r
+    ? <RoundedBox args={args} radius={r} smoothness={3} position={position} castShadow receiveShadow>{paint}</RoundedBox>
+    : <mesh position={position} castShadow receiveShadow><boxGeometry args={args} />{paint}</mesh>
 }
 
-// Standalone — render inside Cabin3D's centered group (plan coords = world).
-// Drawn canonically at the origin facing SOUTH (+z): backrest on -z (north),
-// then positioned at (cx, cy) and rotated to face `facing`.
-export default function Couch3D({ data = COUCH }) {
-  const { cx, cy, w, d, h, armW, seats, fabric, fabricDk, facing } = data
-  const innerW = w - 2 * armW
-  const backZ = -(d / 2 - BACK_T / 2)   // backrest on the north (-z) side
-  const seatZ = BACK_T / 2
+function Pillow({ position, rotation, color }) {
   return (
-    <group position={[cx, 0, cy]} rotation={[0, ROT_Y[facing] ?? 0, 0]}>
-      {/* legs */}
-      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
-        <mesh key={`leg${i}`} position={[sx * (w / 2 - 0.08), LEG_H / 2, sz * (d / 2 - 0.08)]} castShadow>
+    <RoundedBox args={[0.42, 0.42, 0.12]} radius={0.055} smoothness={3} position={position} rotation={rotation} castShadow>
+      <meshStandardMaterial color={color} roughness={0.95} />
+    </RoundedBox>
+  )
+}
+
+// L-shaped couch in plan coords; render inside Cabin3D's centered group.
+export default function Couch3D() {
+  const { x1, x2, y1, y2, d, h, backT, armW, longSeats, shortSeats, fabric, fabricDk } = C
+  const xi = x2 - d, yi = y1 + d                      // the inner corner
+  const G = 0.012                                     // half the gap between cushions
+  const longW = (xi - x1 - armW) / longSeats, shortW = (y2 - armW - yi) / shortSeats
+  const cushion = { h1: SEAT, h2: SEAT + CUSHION_H, color: fabric, r: 0.03 }
+  return (
+    <group>
+      {[[x1, y1], [x1, yi], [x2, y1], [x2, y2], [xi, y2]].map(([x, y], i) => (
+        <mesh key={i} position={[x + (x < x2 ? 0.08 : -0.08), LEG_H / 2, y + (y === y1 ? 0.08 : -0.08)]} castShadow>
           <boxGeometry args={[0.05, LEG_H, 0.05]} />
           <meshStandardMaterial color={LEG} roughness={0.7} />
         </mesh>
       ))}
-      {/* seat base */}
-      <mesh position={[0, LEG_H + BASE_H / 2, seatZ]} castShadow receiveShadow>
-        <boxGeometry args={[innerW, BASE_H, d - BACK_T]} />
-        <meshStandardMaterial color={fabric} roughness={0.9} />
-      </mesh>
-      {/* backrest */}
-      <mesh position={[0, (LEG_H + h) / 2, backZ]} castShadow>
-        <boxGeometry args={[w, h - LEG_H, BACK_T]} />
-        <meshStandardMaterial color={fabricDk} roughness={0.9} />
-      </mesh>
-      {/* armrests */}
-      {[-1, 1].map(s => (
-        <mesh key={s} position={[s * (w / 2 - armW / 2), (LEG_H + ARM_H) / 2, 0]} castShadow>
-          <boxGeometry args={[armW, ARM_H - LEG_H, d]} />
-          <meshStandardMaterial color={fabricDk} roughness={0.9} />
-        </mesh>
-      ))}
+      {/* seat frame */}
+      <Part x1={x1 + armW} y1={y1 + backT} x2={x2 - backT} y2={yi} h1={LEG_H} h2={SEAT} color={fabric} />
+      <Part x1={xi} y1={yi} x2={x2 - backT} y2={y2 - armW} h1={LEG_H} h2={SEAT} color={fabric} />
+      {/* backs */}
+      <Part x1={x1} y1={y1} x2={x2} y2={y1 + backT} h1={LEG_H} h2={h} color={fabricDk} r={0.03} />
+      <Part x1={x2 - backT} y1={y1 + backT - 0.03} x2={x2} y2={y2} h1={LEG_H} h2={h} color={fabricDk} r={0.03} />
+      {/* arms */}
+      <Part x1={x1} y1={y1 + backT - 0.03} x2={x1 + armW} y2={yi} h1={LEG_H} h2={ARM_H} color={fabricDk} r={0.03} />
+      <Part x1={xi} y1={y2 - armW} x2={x2 - backT + 0.03} y2={y2} h1={LEG_H} h2={ARM_H} color={fabricDk} r={0.03} />
       {/* seat cushions */}
-      {Array.from({ length: seats }, (_, i) => (
-        <mesh key={i} position={[(i - (seats - 1) / 2) * (innerW / seats), LEG_H + BASE_H + CUSHION_H / 2, seatZ]} castShadow>
-          <boxGeometry args={[innerW / seats - 0.03, CUSHION_H, d - BACK_T - 0.04]} />
-          <meshStandardMaterial color={fabric} roughness={0.85} />
-        </mesh>
+      {Array.from({ length: longSeats }, (_, i) => (
+        <Part key={`l${i}`} x1={x1 + armW + i * longW + G} x2={x1 + armW + (i + 1) * longW - G} y1={y1 + backT} y2={yi} {...cushion} />
       ))}
+      <Part x1={xi + G} x2={x2 - backT} y1={y1 + backT} y2={yi - G} {...cushion} />
+      {Array.from({ length: shortSeats }, (_, i) => (
+        <Part key={`s${i}`} x1={xi} x2={x2 - backT} y1={yi + i * shortW + G} y2={yi + (i + 1) * shortW - G} {...cushion} />
+      ))}
+      {/* throw pillows: one in the corner, one at the far arm */}
+      <Pillow position={[x2 - backT - 0.17, 0.63, y1 + backT + 0.17]} rotation={[-0.25, -Math.PI / 4, 0, 'YXZ']} color="#8a8f72" />
+      <Pillow position={[x1 + armW + 0.25, 0.63, y1 + backT + 0.11]} rotation={[-0.25, 0.15, 0, 'YXZ']} color="#7d3f28" />
     </group>
   )
 }

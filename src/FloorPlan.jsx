@@ -5,7 +5,7 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, COAT_RACK, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, KITCHEN,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -461,7 +461,6 @@ export default function FloorPlan() {
             </g>
           )
         })()}
-        <Couch px={px} py={py} scale={SCALE} data={ARMCHAIR} />
         <Tv px={px} py={py} scale={SCALE} />
         {/* Triple socket behind the TV; its label is outside the wall */}
         {[-1, 0, 1].map(k => (
@@ -493,11 +492,12 @@ export default function FloorPlan() {
         {(() => {
           const blue = C.opening
           const sx = TV.cx, sy = TV.cy                 // screen center (plan)
-          const dist = Math.hypot(COUCH.cx - sx, COUCH.cy - sy).toFixed(2)
-          const mx = (px(sx) + px(COUCH.cx)) / 2, my = (py(sy) + py(COUCH.cy)) / 2
+          const seat = { x: COUCH.x2 - COUCH.d / 2, y: COUCH.y1 + COUCH.d / 2 }   // the corner seat
+          const dist = Math.hypot(seat.x - sx, seat.y - sy).toFixed(2)
+          const mx = (px(sx) + px(seat.x)) / 2, my = (py(sy) + py(seat.y)) / 2
           return (
             <g>
-              <line x1={px(sx)} y1={py(sy)} x2={px(COUCH.cx)} y2={py(COUCH.cy)}
+              <line x1={px(sx)} y1={py(sy)} x2={px(seat.x)} y2={py(seat.y)}
                     stroke={blue} strokeWidth={1.2}
                     markerStart="url(#arrowEnd-b)" markerEnd="url(#arrow-b)" />
               <text x={mx + 12} y={my + 16} fill={blue} fontSize={15} fontWeight="600"
@@ -505,25 +505,14 @@ export default function FloorPlan() {
             </g>
           )
         })()}
-        {/* Couch dimensions (axis-aligned facings only) */}
-        {COUCH.facing.length <= 5 && (() => {
-          const { cx, cy, w, d, facing } = COUCH
-          const blue = '#566273'
-          const ew = facing === 'east' || facing === 'west'
-          const xH = ew ? d / 2 : w / 2
-          const yH = ew ? w / 2 : d / 2
-          return ew ? (
-            <g>
-              <VDim xm={cx + xH} y1m={cy - yH} y2m={cy + yH} label="2.10 m" side="right" gap={30} color={blue} />
-              <HDim x1m={cx - xH} x2m={cx + xH} ym={cy + yH} label="0.84 m" above={false} gap={24} color={blue} />
-            </g>
-          ) : (
-            <g>
-              <HDim x1m={cx - xH} x2m={cx + xH} ym={cy + yH} label="2.10 m" above={false} gap={24} color={blue} />
-              <VDim xm={cx + xH} y1m={cy - yH} y2m={cy + yH} label="0.84 m" side="right" gap={30} color={blue} />
-            </g>
-          )
-        })()}
+        {/* Coat hooks */}
+        <rect x={px(COAT_RACK.x1)} y={py(COAT_RACK.y)} width={(COAT_RACK.x2 - COAT_RACK.x1) * SCALE} height={COAT_RACK.d * SCALE}
+              fill="#c9a26a" stroke="#7a5a30" strokeWidth={1} />
+        <text x={px((COAT_RACK.x1 + COAT_RACK.x2) / 2)} y={py(COAT_RACK.y + COAT_RACK.d / 2) + 3} textAnchor="middle" fill="#4a3418"
+              fontSize={9} fontWeight={700} fontFamily="'Helvetica Neue',Arial,sans-serif">COATS h={COAT_RACK.h.toFixed(2)}</text>
+        {/* Couch dimensions */}
+        <HDim x1m={COUCH.x1} x2m={COUCH.x2} ym={COUCH.y1} label={`${(COUCH.x2 - COUCH.x1).toFixed(2)} m`} above gap={16} color="#566273" />
+        <VDim xm={COUCH.x2} y1m={COUCH.y1} y2m={COUCH.y2} label={`${(COUCH.y2 - COUCH.y1).toFixed(2)} m`} side="right" gap={16} color="#566273" />
 
         {/* Bar (replaces the dining table) */}
         <Bar px={px} py={py} scale={SCALE} />
@@ -579,7 +568,7 @@ export default function FloorPlan() {
         ))}
         <text x={px(STAIR_SOCKET.x) + 11} y={py(STAIR_SOCKET.y) + 10} fill={C.opening} fontSize={9} fontWeight={700}
               fontFamily="'Helvetica Neue',Arial,sans-serif">2× SOCKET h={STAIR_SOCKET.fromFloor.toFixed(2)} · SWITCH h={NOOK_SWITCH.fromFloor.toFixed(2)}</text>
-        <HDim x1m={STAIR_X2} x2m={W_BOTTOM} ym={STAIR_Y1 + STAIR.width / 2} label={`${STAIR.gapFromRightWall.toFixed(2)} m`} above color="#7a6a52" gap={26} />
+        <HDim x1m={STAIR_X2} x2m={W_BOTTOM} ym={STAIR_Y1 + STAIR.width / 2} label={`${STAIR.gapFromRightWall.toFixed(2)} m`} above color="#7a6a52" gap={-20} />
         <VDim xm={STAIR_X1} y1m={STAIR_Y1} y2m={STAIR_Y2} label="1.00 m" side="left" gap={40} color="#7a6a52" />
 
         {/* Tie beams above the studs (overhead → subtle dashed centerline) */}

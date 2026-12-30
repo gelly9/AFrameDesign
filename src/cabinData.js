@@ -244,27 +244,31 @@ export const BAR = {
 }
 
 // ── Couch ─────────────────────────────────────────────────────────
-// Straight 3-seater with slim arms, at 45° (parallel to the corner TV) and
-// slid ~5° off its axis toward the fixed front windows, which leaves room
-// for the armchair against stud S3.
-// The gap to the bar stools is the way from the entrance to the stairs
-// and bathroom.
+// L-shaped corner couch, parallel to the walls: the long part backs onto stud S3
+// and looks at the front wall, the short part backs onto the bar. Its corner is
+// opposite the corner TV, so every seat looks roughly at the screen. The right
+// edge stays short of the entrance doors (x = 3.38), the front end clear of the
+// table and of the way in along the windows.
 export const COUCH = {
-  cx: 2.38, cy: H_LEFT - 1.70,
-  w: 2.00,              // overall width, arms included
-  d: 0.84,              // depth (toward the facing direction)
-  h: 0.80,              // back height (3D)
-  armW: 0.10, seats: 3,
-  fabric: '#d3c7b2', fabricDk: '#b3a68f',   // sand
-  facing: 'southwest',  // faces the SW-corner TV along the diagonal
+  x1: 0.95, x2: 3.25,                       // long part, 2.30; 0.77m to the bar stools
+  y1: H_LEFT - 2.95, y2: H_LEFT - 1.10,     // short part, 1.85; back 2.5cm off S3
+  d: 0.88, h: 0.80,                         // depth / back height
+  backT: 0.18, armW: 0.10,
+  longSeats: 2, shortSeats: 1,              // besides the corner seat
+  fabric: '#d6a50f', fabricDk: '#bd8d06',   // loud mustard yellow, as asked
 }
+// Footprint: the long part with the corner, and the rest of the short part
+export const COUCH_RECTS = [
+  [COUCH.x1, COUCH.y1, COUCH.x2, COUCH.y1 + COUCH.d],
+  [COUCH.x2 - COUCH.d, COUCH.y1 + COUCH.d, COUCH.x2, COUCH.y2],
+]
 
 // ── Coffee table ──────────────────────────────────────────────────
-// Parallel to the couch: 0.38m from it, and 0.55m from the TV cabinet so
+// Parallel to the TV: 0.37m from the couch's front end, and 0.55m from the TV cabinet so
 // the cabinet's 0.53m doors can open fully.
 export const COFFEE = {
   cx: 1.655, cy: H_LEFT - 0.975,
-  w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
+  w: 0.90,              // long axis (SE–NW at 45°)
   d: 0.45,              // short axis (toward the TV)
   h: 0.40,              // table height
   lampDrop: 0.51,       // pendant above it: ceiling drywall → bottom of the shade
@@ -278,17 +282,6 @@ export const FLOOR_SOCKET = {
   cx: COFFEE.cx + 0.20, cy: COFFEE.cy + 0.20,
   size: 0.12,
   measured: false,
-}
-
-// ── Armchair (fourth seat) ────────────────────────────────────────
-// Compact chair beside the couch, its back flat against stud S3's front
-// face, looking toward the TV corner.
-export const ARMCHAIR = {
-  cx: 1.08, cy: H_LEFT - 3.05 + STUD_SIZE / 2 + 0.72 / 2,   // 3.05 = S3's center
-  w: 0.68, d: 0.72, h: 0.75,
-  armW: 0.08, seats: 1,
-  fabric: '#8a8f72', fabricDk: '#6f7459',   // muted olive
-  facing: 'south',
 }
 
 // ── Coffee corner ─────────────────────────────────────────────────
@@ -474,6 +467,12 @@ export const BATH_SWITCH = {
 // The hall switch's two-way pair at the foot of the stairs, on the step wall, just in front of
 // the first tread. Height given; x read off a screenshot.
 export const STAIR_SWITCH = { x: STAIR_X2 + 0.06, y: STEP_Y, fromFloor: 1.10 }
+// Coat hooks on the step wall between that switch and the terrace door.
+export const COAT_RACK = {
+  x1: 5.65, x2: 6.35, y: STEP_Y,     // 13cm off the switch, 37cm short of the corner
+  h: 1.70, hooks: 5,
+  d: 0.20,                           // how far the coats stick out
+}
 // Ceiling lights: one in the middle of each room and of the hall, under the ridge.
 export const UP_LIGHT = { d: 0.30, h: 0.045 }
 // Room doors: open into the rooms, hinged on the 1.17m (radiator) side. The slope

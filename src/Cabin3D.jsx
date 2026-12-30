@@ -21,11 +21,12 @@ import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
+import CoatRack from './CoatRack'
 import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
 import { UpstairsModel, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -122,9 +123,9 @@ function blockedRects() {
     const yH = ew ? along / 2 : depth / 2
     return [cx - xH, cy - yH, cx + xH, cy + yH]
   }
-  rects.push(foot(COUCH.cx, COUCH.cy, COUCH.w, COUCH.d, COUCH.facing))
+  rects.push(...COUCH_RECTS)
+  rects.push([COAT_RACK.x1, COAT_RACK.y, COAT_RACK.x2, COAT_RACK.y + COAT_RACK.d])
   rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
-  rects.push(foot(ARMCHAIR.cx, ARMCHAIR.cy, ARMCHAIR.w, ARMCHAIR.d, ARMCHAIR.facing))
   rects.push([SIDEBOARD.x1, SIDEBOARD.y1, SIDEBOARD.x1 + SIDEBOARD.d, SIDEBOARD.y1 + SIDEBOARD.l])
   const tvX = TV.footprint.map(p => p[0]), tvY = TV.footprint.map(p => p[1])
   rects.push([Math.min(...tvX), Math.min(...tvY), Math.max(...tvX), Math.max(...tvY)])
@@ -1248,7 +1249,7 @@ export default function Cabin3D() {
             <Couch3D />
             <CoffeeTable3D />
             <Sideboard3D />
-            <Couch3D data={ARMCHAIR} />
+            <CoatRack />
             <Tv3D />
             <SocketPlate count={COUNTER_SOCKET.count} position={[COUNTER_SOCKET.x, COUNTER_SOCKET.fromFloor, COUNTER_SOCKET.y]}
                          rotation={[0, COUNTER_SOCKET.turn, 0]} />
