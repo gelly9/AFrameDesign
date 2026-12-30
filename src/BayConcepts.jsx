@@ -1,10 +1,12 @@
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Environment } from '@react-three/drei'
+import { STUDS, STUD_SIZE, STUD_HEIGHT } from './cabinData.js'
 
 // Bay between studs S2 and S3 (centered at origin for these concept views).
-const BAY_W = 1.50   // post centre-to-centre
-const BAY_H = 2.43   // stud height
-const POST  = 0.15
+const studY = id => STUDS.find(s => s.id === id).cy
+const BAY_W = studY('S3') - studY('S2')   // post centre-to-centre
+const BAY_H = STUD_HEIGHT
+const POST  = STUD_SIZE
 const DEPTH = 0.32   // built-in depth (against the A-frame wall)
 const INNER = BAY_W - POST   // clear width between post inner faces
 
@@ -276,7 +278,7 @@ export default function BayConcepts() {
     <div style={{ padding: '2.5rem', background: '#eeeae4', minHeight: '100vh', fontFamily: "'Helvetica Neue', Arial, sans-serif" }}>
       <h1 style={{ margin: '0 0 4px', color: '#1a1a2e' }}>S2–S3 Bay — Concepts</h1>
       <p style={{ margin: '0 0 24px', color: '#6b7280', fontSize: 14 }}>
-        Four ideas for the 1.50m bay between the studs (drag any view to rotate). Not added to the main model.
+        Four ideas for the {BAY_W.toFixed(2)}m bay between the studs (drag any view to rotate). Not added to the main model.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
         {CONCEPTS.map(c => <ConceptCard key={c.name} {...c} />)}

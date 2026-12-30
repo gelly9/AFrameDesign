@@ -314,14 +314,16 @@ export default function FloorPlan() {
         {/* Entrance — glass facade in the wall band (4 panels), +y outward */}
         {(() => {
           const cols = ENTRANCE.cols || 1
+          const rec = ENTRANCE.recess * SCALE   // reveal on the room side
           const mullions = []
           for (let i = 1; i < cols; i++) {
             const mx = ex1 + ((ex2 - ex1) * i) / cols
-            mullions.push(<line key={i} x1={mx} y1={ey} x2={mx} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={1.4} />)
+            mullions.push(<line key={i} x1={mx} y1={ey + rec} x2={mx} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={1.4} />)
           }
           return (
             <g>
-              <rect x={ex1} y={ey} width={ex2 - ex1} height={BAND}
+              <rect x={ex1} y={ey} width={ex2 - ex1} height={rec} fill="#f0ebe0" />
+              <rect x={ex1} y={ey + rec} width={ex2 - ex1} height={BAND - rec}
                     fill="rgba(147,210,235,0.4)" stroke={C.opening} strokeWidth={1.5} />
               {mullions}
               {/* jambs */}
@@ -336,20 +338,23 @@ export default function FloorPlan() {
         {/* Window — top wall (band outward, -y) */}
         {(() => {
           const wx1 = px(WIN2_X1), wx2 = px(WIN2_X2), wy = py(0)
+          const rec = TOP_WINDOW.recess * SCALE
           return (
             <g>
-              <rect x={wx1} y={wy - BAND} width={wx2 - wx1} height={BAND}
+              <rect x={wx1} y={wy - rec} width={wx2 - wx1} height={rec} fill="#f0ebe0" />
+              <rect x={wx1} y={wy - BAND} width={wx2 - wx1} height={BAND - rec}
                     fill="rgba(147,210,235,0.4)" stroke={C.opening} strokeWidth={1.5} />
-              <line x1={(wx1 + wx2) / 2} y1={wy - BAND} x2={(wx1 + wx2) / 2} y2={wy}
+              <line x1={(wx1 + wx2) / 2} y1={wy - BAND} x2={(wx1 + wx2) / 2} y2={wy - rec}
                     stroke={C.opening} strokeWidth={1} />
             </g>
           )
         })()}
 
         {/* Window — right wall (band outward, +x) */}
-        <rect x={wx} y={wy1} width={BAND} height={wy2 - wy1}
+        <rect x={wx} y={wy1} width={RIGHT_WINDOW.recess * SCALE} height={wy2 - wy1} fill="#f0ebe0" />
+        <rect x={wx + RIGHT_WINDOW.recess * SCALE} y={wy1} width={BAND - RIGHT_WINDOW.recess * SCALE} height={wy2 - wy1}
               fill="rgba(147,210,235,0.4)" stroke={C.opening} strokeWidth={1.5} />
-        <line x1={wx} y1={(wy1 + wy2) / 2} x2={wx + BAND} y2={(wy1 + wy2) / 2}
+        <line x1={wx + RIGHT_WINDOW.recess * SCALE} y1={(wy1 + wy2) / 2} x2={wx + BAND} y2={(wy1 + wy2) / 2}
               stroke={C.opening} strokeWidth={1} />
 
         {/* Terrace door — right wall (band outward, +x; opens to terrace) */}
@@ -357,13 +362,15 @@ export default function FloorPlan() {
           const dy1 = py(TDOOR_TOP)
           const dy2 = py(TDOOR_BOT)
           const dx  = px(W_BOTTOM)
+          const hx  = dx + TERRACE_DOOR.recess * SCALE   // door plane, set back in the wall
           return (
             <g>
+              <rect x={dx} y={dy1} width={hx - dx} height={dy2 - dy1} fill="#f0ebe0" />
               <line x1={dx} y1={dy1} x2={dx + BAND} y2={dy1} stroke="#1e1e1e" strokeWidth={3} strokeLinecap="round" />
               <line x1={dx} y1={dy2} x2={dx + BAND} y2={dy2} stroke="#1e1e1e" strokeWidth={3} strokeLinecap="round" />
-              <path d={`M ${dx} ${dy1} A ${TDOOR_WIDTH * SCALE} ${TDOOR_WIDTH * SCALE} 0 0 1 ${dx + TDOOR_WIDTH * SCALE} ${dy2}`}
+              <path d={`M ${hx} ${dy1} A ${TDOOR_WIDTH * SCALE} ${TDOOR_WIDTH * SCALE} 0 0 1 ${hx + TDOOR_WIDTH * SCALE} ${dy2}`}
                     fill="rgba(58,124,165,0.06)" stroke={C.opening} strokeWidth={1.2} strokeDasharray="5,3" />
-              <line x1={dx} y1={dy1} x2={dx + TDOOR_WIDTH * SCALE} y2={dy2}
+              <line x1={hx} y1={dy1} x2={hx + TDOOR_WIDTH * SCALE} y2={dy2}
                     stroke={C.opening} strokeWidth={1.2} />
             </g>
           )

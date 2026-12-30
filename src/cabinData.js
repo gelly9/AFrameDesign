@@ -61,11 +61,14 @@ function _pip(x, y, poly) {
 // The LEFT wall (8.08m) is intentionally omitted — it's the A-frame
 // slope meeting the floor, not a vertical wall.
 // Each segment gets a unit OUTWARD normal `out` (plan coords).
+// `ext` = how far the 3D wall runs past its from/to end to close the corner.
+// At the bathroom/step corner the walls point INTO the room, so nothing may
+// run past it: innerVert stops at the back of the step wall instead.
 export const WALL_SEGMENTS = [
   { id: 'top',         from: [0,        0      ], to: [W_TOP,    0      ] },
-  { id: 'innerVert',   from: [W_TOP,    0      ], to: [W_TOP,    STEP_Y ] },
-  { id: 'innerHoriz',  from: [W_TOP,    STEP_Y ], to: [W_BOTTOM, STEP_Y ], thick: STEP_WALL_THICK },
-  { id: 'right',       from: [W_BOTTOM, STEP_Y ], to: [W_BOTTOM, H_LEFT ] },
+  { id: 'innerVert',   from: [W_TOP,    0      ], to: [W_TOP,    STEP_Y ], ext: [WALL_THICK, -STEP_WALL_THICK] },
+  { id: 'innerHoriz',  from: [W_TOP,    STEP_Y ], to: [W_BOTTOM, STEP_Y ], thick: STEP_WALL_THICK, ext: [0, 0] },
+  { id: 'right',       from: [W_BOTTOM, STEP_Y ], to: [W_BOTTOM, H_LEFT ], ext: [STEP_WALL_THICK, WALL_THICK] },
   { id: 'bottom',      from: [W_BOTTOM, H_LEFT ], to: [0,        H_LEFT ] },
 ].map(seg => {
   const [ax, ay] = seg.from
@@ -78,12 +81,17 @@ export const WALL_SEGMENTS = [
   return { ...seg, out: [nx, ny] }
 })
 
+// All window frames (and the entrance glazing and terrace door) sit this far behind the
+// inner wall face, leaving a reveal on the room side.
+export const WINDOW_RECESS = 0.10
+
 // ── Entrance (bottom wall) — A-frame glass facade, 4 panels + transom ─
 export const ENTRANCE = {
   wall: 'bottom',
   fromLeft: 1.41,
   width:    3.94,
   height:   2.10,
+  recess:   WINDOW_RECESS,
   glass:    true,
   cols:     4,
   transom:  0.18,
@@ -96,6 +104,7 @@ export const TERRACE_DOOR = {
   fromTop: 0.10,       // gap below the inner step wall (STEP_Y)
   width:   0.96,
   height:  2.10,
+  recess:  WINDOW_RECESS,
 }
 
 // ── Bathroom door (inner step wall) ──────────────────────────────
@@ -114,6 +123,7 @@ export const RIGHT_WINDOW = {
   width:      1.20,    // vertical span on the plan
   height:     1.20,    // physical height of the window
   sillHeight: 0.90,
+  recess:     WINDOW_RECESS,
 }
 
 // ── Window on top wall (1.13m from right, 0.70m wide, 1.60m tall) ──
@@ -122,12 +132,13 @@ export const TOP_WINDOW = {
   fromRight: 1.13,
   width:     0.70,
   height:    1.60,
-  sillHeight: 0.70,   // top sits 20cm below the 2.50m wall top
+  sillHeight: 0.37,   // re-measured from the finished floor; top edge at 1.97m
+  recess:    WINDOW_RECESS,
 }
 
-// ── Wood studs (15×15 cm posts, 2.43m tall) ───────────────────────
+// ── Wood studs (15×15 cm posts, 2.32m tall) ───────────────────────
 export const STUD_SIZE   = 0.15
-export const STUD_HEIGHT = 2.43
+export const STUD_HEIGHT = 2.32   // floor → underside of the tie beams (re-measured, on the new screed)
 // All positions are measured to the stud's CENTER, in both x and y.
 export const STUDS = [
   { id: 'S1', cx: W_BOTTOM - 1.24, cy: H_LEFT - 2.95 },
@@ -263,6 +274,12 @@ export const BEAMS = [
   { id: 'B1', x: 1.34,            width: 0.15, height: 0.20, y1: 0,      y2: H_LEFT },
   { id: 'B2', x: W_BOTTOM - 1.24, width: 0.15, height: 0.20, y1: STEP_Y, y2: H_LEFT },
 ]
+
+// Floor → underside of the cross joists (re-measured, on the new screed).
+// They are notched into the tie beams (top at 2.52m) by the difference.
+export const JOIST_BOTTOM = 2.45
+// Drywall between the joists sits this far above their undersides (→ 2.52m).
+export const JOIST_REVEAL = 0.07
 
 // Cross joists resting on top of beams B1 & B2 (span x between them),
 // 20cm tall × 15cm wide, spaced 60cm along the depth (y).

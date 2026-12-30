@@ -7,7 +7,7 @@ import {
   WALL_HEIGHT, WALL_THICK,
   ROOM_POLYGON, WALL_SEGMENTS,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
-  STUD_SIZE, STUD_HEIGHT, STUDS, FLOOR_AREA,
+  STUD_SIZE, STUD_HEIGHT, JOIST_BOTTOM, JOIST_REVEAL, STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
   BEAMS, JOIST,
 } from './cabinData.js'
@@ -37,28 +37,28 @@ const OPENINGS = [
     p: [ENTRANCE.fromLeft, H_LEFT],
     q: [ENTRANCE.fromLeft + ENTRANCE.width, H_LEFT],
     sill: 0, h: ENTRANCE.height,
-    glass: ENTRANCE.glass, cols: ENTRANCE.cols, transom: ENTRANCE.transom,
+    recess: ENTRANCE.recess, glass: ENTRANCE.glass, cols: ENTRANCE.cols, transom: ENTRANCE.transom,
   },
   // Terrace door — right wall, just below the inner step wall (STEP_Y + fromTop)
   {
     wall: 'right', kind: 'door',
     p: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop],
     q: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop + TERRACE_DOOR.width],
-    sill: 0, h: TERRACE_DOOR.height,
+    sill: 0, h: TERRACE_DOOR.height, recess: TERRACE_DOOR.recess,
   },
   // Right window — right wall, measured from bottom
   {
     wall: 'right', kind: 'window',
     p: [W_BOTTOM, H_LEFT - RIGHT_WINDOW.fromBottom - RIGHT_WINDOW.width],
     q: [W_BOTTOM, H_LEFT - RIGHT_WINDOW.fromBottom],
-    sill: RIGHT_WINDOW.sillHeight, h: RIGHT_WINDOW.height,
+    sill: RIGHT_WINDOW.sillHeight, h: RIGHT_WINDOW.height, recess: RIGHT_WINDOW.recess,
   },
   // Top window — top wall, measured from right end (x = W_TOP)
   {
     wall: 'top', kind: 'window',
     p: [W_TOP - TOP_WINDOW.fromRight - TOP_WINDOW.width, 0],
     q: [W_TOP - TOP_WINDOW.fromRight, 0],
-    sill: TOP_WINDOW.sillHeight, h: TOP_WINDOW.height,
+    sill: TOP_WINDOW.sillHeight, h: TOP_WINDOW.height, recess: TOP_WINDOW.recess,
   },
   // Bathroom door — inner vertical wall (x = W_TOP), from bottom of that wall
   {
@@ -159,13 +159,12 @@ const THICK = WALL_THICK   // 0.20m, built outward from the interior line
 const TIMBER = '#9e876a'
 
 // ── A single door/window, optionally glass with mullions + transom ──
-function Opening({ op, w, cx, cy }) {
+function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const h = op.h
   const isGlass = op.glass || op.kind === 'window'
   const cols = op.cols || (op.panes ? op.panes[0] : 1)
   const rows = op.panes ? op.panes[1] : 1
   const barT  = 0.06               // mullion thickness
-  const depth = THICK + 0.05
   const frameColor = '#241a10'
 
   const bars = []
@@ -215,7 +214,7 @@ function Opening({ op, w, cx, cy }) {
   return (
     <group>
       <mesh position={[cx, cy, 0]}>
-        <boxGeometry args={[w, h, depth]} />
+        <boxGeometry args={[w, h, panelDepth]} />
         <meshStandardMaterial
           color={isGlass ? '#2e3a44' : '#4a3925'}
           metalness={isGlass ? 0.5 : 0}
@@ -230,8 +229,14 @@ function Opening({ op, w, cx, cy }) {
   )
 }
 
+function rectPath(x1, x2, y1, y2) {
+  const p = new THREE.Path()
+  p.moveTo(x1, y1); p.lineTo(x2, y1); p.lineTo(x2, y2); p.lineTo(x1, y2); p.closePath()
+  return p
+}
+
 // ── One vertical wall, with openings projected onto it ────────────
-function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, opacity = 0.4 }) {
+function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [0, 0], opacity = 0.4 }) {
   const A = from, B = to
   const dx = B[0] - A[0]
   const dy = B[1] - A[1]
@@ -243,32 +248,66 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, opacity
   const angle = Math.atan2(-dy, dx)
 
   // Offset the wall OUTWARD by half its thickness so its inner face
-  // sits exactly on the interior dimension line. Extend the length by
-  // THICK so neighbours overlap and corners close cleanly.
+  // sits exactly on the interior dimension line. `ext` lengthens (or
+  // shortens) each end so the corners close cleanly.
   const midX = (A[0] + B[0]) / 2 + out[0] * (thick / 2)
   const midY = (A[1] + B[1]) / 2 + out[1] * (thick / 2)
   const [mwx, mwz] = toWorld([midX, midY])
 
   // Unit vector along the wall in plan space, for projecting openings.
   const ux = dx / L, uy = dy / L
+  // Is local +z the outward side? (local +Z → plan (sinθ, cosθ))
+  const outZ = Math.sign(Math.sin(angle) * out[0] + Math.cos(angle) * out[1]) || 1
+
+  const placed = openings.map(op => {
+    const cx = (op.p[0] + op.q[0]) / 2
+    const cy = (op.p[1] + op.q[1]) / 2
+    // distance of opening center from A along the wall
+    const d = (cx - A[0]) * ux + (cy - A[1]) * uy
+    return {
+      op, w: Math.hypot(op.q[0] - op.p[0], op.q[1] - op.p[1]),
+      x: d - L / 2, y: op.sill + op.h / 2 - height / 2,
+    }
+  })
+  // Solid wall with real cut-outs for the recessed openings.
+  const geo = useMemo(() => {
+    const xa = -L / 2 - ext[0], xb = L / 2 + ext[1], hy = height / 2
+    const s = new THREE.Shape()
+    s.moveTo(xa, -hy)
+    const cut = placed.filter(p => p.op.recess)
+    // floor-length openings notch the outline (left to right), others are holes
+    for (const { op, w, x } of cut.filter(p => p.op.sill === 0).sort((a, b) => a.x - b.x)) {
+      s.lineTo(x - w / 2, -hy); s.lineTo(x - w / 2, -hy + op.h)
+      s.lineTo(x + w / 2, -hy + op.h); s.lineTo(x + w / 2, -hy)
+    }
+    s.lineTo(xb, -hy); s.lineTo(xb, hy); s.lineTo(xa, hy); s.closePath()
+    for (const { op, w, x, y } of cut)
+      if (op.sill > 0) s.holes.push(rectPath(x - w / 2, x + w / 2, y - op.h / 2, y + op.h / 2))
+    const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false })
+    g.translate(0, 0, -thick / 2)
+    return g
+  }, [L, height, thick])
 
   return (
     <group position={[mwx, height / 2, mwz]} rotation={[0, angle, 0]}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[L + THICK, height, thick]} />
+      <mesh geometry={geo} castShadow receiveShadow>
         <meshStandardMaterial color="#ffffff" roughness={0.9} side={THREE.DoubleSide}
                               transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
       </mesh>
-      {openings.map((op, i) => {
-        const cx = (op.p[0] + op.q[0]) / 2
-        const cy = (op.p[1] + op.q[1]) / 2
-        // distance of opening center from A along the wall
-        const d = (cx - A[0]) * ux + (cy - A[1]) * uy
-        const w = Math.hypot(op.q[0] - op.p[0], op.q[1] - op.p[1])
-        const localX = d - L / 2
-        const localY = op.sill + op.h / 2 - height / 2
-        return <Opening key={i} op={op} w={w} cx={localX} cy={localY} />
-      })}
+      {placed.map(({ op, w, x, y }, i) => op.recess ? (
+        // frame fills the wall from the recess out to the outer face
+        <group key={i} position={[0, 0, outZ * op.recess / 2]}>
+          <Opening op={op} w={w} cx={x} cy={y} depth={thick - op.recess - 0.01}
+                   panelDepth={op.kind === 'door' ? 0.05 : 0.03} />
+          {/* floor carried through the wall thickness */}
+          {op.sill === 0 && (
+            <mesh position={[x, -height / 2 - 0.05, -outZ * op.recess / 2]} receiveShadow>
+              <boxGeometry args={[w, 0.10, thick]} />
+              <meshStandardMaterial color="#d6c8a8" roughness={0.9} />
+            </mesh>
+          )}
+        </group>
+      ) : <Opening key={i} op={op} w={w} cx={x} cy={y} />)}
     </group>
   )
 }
@@ -314,7 +353,8 @@ function roofHeightAt(x) {
 // A wall running along x at plan-y = wy, with its TOP clipped to the
 // roof slope so it never pokes above the roof. Built as an extruded
 // profile (floor → min(wall height, roof height)).
-function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4 }) {
+// `op` (a recessed opening) is cut out of the wall for real.
+function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4, op }) {
   const xa = Math.min(x1, x2) - WALL_THICK / 2
   const xb = Math.max(x1, x2) + WALL_THICK / 2
   const topAt = x => Math.min(WALL_HEIGHT, roofHeightAt(x))
@@ -322,13 +362,18 @@ function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4 }) {
   const geo = useMemo(() => {
     const s = new THREE.Shape()
     s.moveTo(xa, 0)
+    if (op.sill === 0) {                    // floor-length: notch the outline
+      s.lineTo(op.p[0], 0); s.lineTo(op.p[0], op.h)
+      s.lineTo(op.q[0], op.h); s.lineTo(op.q[0], 0)
+    }
     s.lineTo(xb, 0)
     s.lineTo(xb, topAt(xb))
     if (xCross > xa && xCross < xb) s.lineTo(xCross, WALL_HEIGHT)
     s.lineTo(xa, topAt(xa))
     s.closePath()
+    if (op.sill > 0) s.holes.push(rectPath(op.p[0], op.q[0], op.sill, op.sill + op.h))
     return new THREE.ExtrudeGeometry(s, { depth: WALL_THICK, bevelEnabled: false })
-  }, [xa, xb, xCross])
+  }, [xa, xb, xCross, op])
   const z = outward < 0 ? wy - WALL_THICK : wy   // sit outside the interior line
   return (
     <mesh geometry={geo} position={[0, 0, z]} castShadow receiveShadow>
@@ -338,15 +383,28 @@ function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4 }) {
   )
 }
 
-// Opening on an x-running wall, placed by absolute plan coordinates.
-function AbsOpening({ op }) {
-  if (!op) return null
+const ENTRANCE_OP   = OPENINGS.find(o => o.wall === 'bottom')
+const TOP_WINDOW_OP = OPENINGS.find(o => o.wall === 'top')
+
+// Recessed opening on an x-running wall: the frame fills the wall from
+// `recess` out to the outer face, leaving a reveal on the room side.
+function RecessedOpening({ op, outward }) {
+  const w = op.q[0] - op.p[0]
   const cx = (op.p[0] + op.q[0]) / 2
-  const wy = (op.p[1] + op.q[1]) / 2
-  const w = Math.hypot(op.q[0] - op.p[0], op.q[1] - op.p[1])
+  const wy = op.p[1]
+  const frame = WALL_THICK - op.recess
   return (
-    <group position={[cx, op.sill + op.h / 2, wy]}>
-      <Opening op={op} w={w} cx={0} cy={0} />
+    <group>
+      <group position={[cx, op.sill + op.h / 2, wy + outward * (op.recess + frame / 2)]}>
+        <Opening op={op} w={w} cx={0} cy={0} depth={frame - 0.01} panelDepth={0.03} />
+      </group>
+      {/* floor carried through the wall thickness */}
+      {op.sill === 0 && (
+        <mesh position={[cx, -0.05, wy + outward * WALL_THICK / 2]} receiveShadow>
+          <boxGeometry args={[w, 0.10, WALL_THICK]} />
+          <meshStandardMaterial color="#d6c8a8" roughness={0.9} />
+        </mesh>
+      )}
     </group>
   )
 }
@@ -512,8 +570,7 @@ function CrossJoists() {
   const b2 = BEAMS.find(b => b.id === 'B2')
   const xMid = (b1.x + b2.x) / 2
   const len  = Math.abs(b2.x - b1.x) + JOIST.width          // span across, onto the beams
-  const notch = 0.05                                        // notched 5cm into the beams
-  const cY   = STUD_HEIGHT + b1.height - notch + JOIST.height / 2
+  const cY   = JOIST_BOTTOM + JOIST.height / 2
   return (
     <group>
       {joistYs().map((y, i) => (
@@ -526,18 +583,16 @@ function CrossJoists() {
   )
 }
 
-// Drywall ceiling between the joists, recessed so the bottom 10cm of
+// Drywall ceiling between the joists, recessed so the bottom 7cm of
 // each joist stays exposed.
 function DrywallCeiling() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const b2 = BEAMS.find(b => b.id === 'B2')
   const x1 = b1.x - JOIST.width / 2, x2 = b2.x + JOIST.width / 2   // out to the joist ends
   const xMid = (x1 + x2) / 2, len = x2 - x1
-  const notch = 0.05
-  const joistBottom = STUD_HEIGHT + b1.height - notch        // 2.58
-  const reveal = 0.10                                        // wood visible below the drywall
+  const joistBottom = JOIST_BOTTOM
   const thick = 0.025
-  const cy = joistBottom + reveal + thick / 2
+  const cy = joistBottom + JOIST_REVEAL + thick / 2
   const ys = joistYs()
   const panels = []
   for (let i = 0; i < ys.length - 1; i++) {
@@ -576,8 +631,7 @@ function BathroomJoists() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const xMid = (b1.x + W_TOP) / 2
   const len  = (W_TOP - b1.x) + JOIST.width           // onto B1 + sit on the wall
-  const notch = 0.05
-  const cY = STUD_HEIGHT + b1.height - notch + JOIST.height / 2
+  const cY = JOIST_BOTTOM + JOIST.height / 2
   return (
     <group>
       {bathroomJoistYs().map((y, i) => (
@@ -590,14 +644,14 @@ function BathroomJoists() {
   )
 }
 
-// Drywall between the bathroom joists (recessed 10cm like the main ceiling).
+// Drywall between the bathroom joists (recessed 7cm like the main ceiling).
 function BathroomDrywall() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const x1 = b1.x - JOIST.width / 2, x2 = W_TOP       // joist west end → bathroom wall
   const xMid = (x1 + x2) / 2, len = x2 - x1
-  const joistBottom = STUD_HEIGHT + b1.height - 0.05
+  const joistBottom = JOIST_BOTTOM
   const thick = 0.025
-  const cy = joistBottom + 0.10 + thick / 2
+  const cy = joistBottom + JOIST_REVEAL + thick / 2
   const ys = bathroomJoistYs()
   const panels = ys.slice(0, -1).map((y, i) => {
     const a = y - JOIST.width / 2
@@ -628,8 +682,8 @@ function StairLinkDrywall() {
   const xW = b1.x - JOIST.width / 2                    // joist west end (1.20)
   const xE = b2.x + JOIST.width / 2                    // joist east end
   const thick = 0.025
-  const joistBottom = STUD_HEIGHT + b1.height - 0.05   // 2.58
-  const cyRecess = joistBottom + 0.10 + thick / 2      // flush with the recessed drywall
+  const joistBottom = JOIST_BOTTOM
+  const cyRecess = joistBottom + JOIST_REVEAL + thick / 2      // flush with the recessed drywall
   const cyFlush  = joistBottom + thick / 2             // flush with the joist undersides
   const bathSouth = bathroomJoistYs()[0] - JOIST.width / 2   // south edge of bathroom ceiling
   const panel = (x1, x2, y1, y2, cy, key) => (
@@ -686,7 +740,7 @@ function CeilingSpot({ x, z, h, on, showFixtures }) {
 // Four downlights recessed into the kitchen soffit, evenly along the run.
 function KitchenSpots({ on, showFixtures }) {
   // flush with the soffit (gipszkarton) underside, not hanging below it
-  const joistBottom = STUD_HEIGHT + BEAMS.find(b => b.id === 'B1').height - 0.05
+  const joistBottom = JOIST_BOTTOM
   const h = joistBottom + 0.008
   const x = 5.95                                   // over the counter, 30cm toward the joists
   const ys = [0, 1, 2, 3].map(i => H_LEFT - (i + 0.5) * (KITCHEN_RUN / 4))
@@ -738,9 +792,8 @@ function bayCenterNear(y) {
 // center), warm bulb at the opening. Used for both the dining bar and the
 // coffee table. Light follows the `on` flag; coneBottom sets the drop.
 function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
-  const b1 = BEAMS.find(b => b.id === 'B1')
-  const joistBottom = STUD_HEIGHT + b1.height - 0.05      // 2.58 — lowest point of the joists
-  const soffit = joistBottom + 0.10                       // drywall underside (recessed up in the bay)
+  const joistBottom = JOIST_BOTTOM                        // lowest point of the joists
+  const soffit = joistBottom + JOIST_REVEAL                       // drywall underside (recessed up in the bay)
   const y = bayCenterNear(cy)                             // drop the cord between two joists
   const coneH = 0.23, coneR = 0.17
   const coneY = coneBottom + coneH / 2
@@ -1118,14 +1171,14 @@ export default function Cabin3D() {
         <group position={[-cx, 0, -cy]}>
           <Floor onPick={handlePick} />
           {/* top & bottom walls: tops clipped to the roof slope */}
-          <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={wallOpacity} />
-          <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={wallOpacity} />
-          <AbsOpening op={OPENINGS.find(o => o.wall === 'top')} />
-          <AbsOpening op={OPENINGS.find(o => o.wall === 'bottom')} />
+          <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={wallOpacity} op={TOP_WINDOW_OP} />
+          <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={wallOpacity} op={ENTRANCE_OP} />
+          <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
+          <RecessedOpening op={ENTRANCE_OP} outward={1} />
           {/* remaining vertical walls (not under the slope) stay full height */}
           {WALL_SEGMENTS.filter(s => s.id !== 'top' && s.id !== 'bottom').map(seg => (
             <Wall key={seg.id} from={seg.from} to={seg.to} height={WALL_HEIGHT}
-                  out={seg.out} thick={seg.thick} opacity={wallOpacity}
+                  out={seg.out} thick={seg.thick} ext={seg.ext} opacity={wallOpacity}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
           <Studs />
