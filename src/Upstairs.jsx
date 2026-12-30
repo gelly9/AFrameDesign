@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import Merged from './Merged'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -436,19 +437,23 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
   return (
     <group>
       <UpFloor />
-      <StairwellTrim />
-      <GlassGable y={Y1} out={-1} />
-      <GlassGable y={Y2} out={1} />
+      <Merged>
+        <StairwellTrim />
+        <GlassGable y={Y1} out={-1} />
+        <GlassGable y={Y2} out={1} />
+        <PlatformBed y={Y1} dir={1} depth={BED.depth.back} drawerLen={BED.drawer.len.back} />
+        <PlatformBed y={Y2} dir={-1} depth={BED.depth.front} drawerLen={BED.drawer.len.front} />
+        <AirCon y={U.back.y2} out={-1} />
+        <AirCon y={U.front.y1} out={1} />
+        <Radiator y={U.back.y2} out={-1} />
+        <Radiator y={U.front.y1} out={1} />
+        <WallSocket y={U.back.y2} out={-1} doorW={U.back.doorW} />
+        <WallSocket y={U.front.y1} out={1} doorW={U.front.doorW} />
+        <DoorFrame y={U.back.y2} doorW={U.back.doorW} wall={U.back.wall} />
+        <DoorFrame y={U.hall.y2} doorW={U.front.doorW} wall={U.front.wall} />
+      </Merged>
       <Partition3D y={U.back.y2} thick={U.back.wall} doorW={U.back.doorW} opacity={solid ? 1 : 0.9} />
       <Partition3D y={U.hall.y2} thick={U.front.wall} doorW={U.front.doorW} opacity={solid ? 1 : 0.9} />
-      <PlatformBed y={Y1} dir={1} depth={BED.depth.back} drawerLen={BED.drawer.len.back} />
-      <PlatformBed y={Y2} dir={-1} depth={BED.depth.front} drawerLen={BED.drawer.len.front} />
-      <AirCon y={U.back.y2} out={-1} />
-      <AirCon y={U.front.y1} out={1} />
-      <Radiator y={U.back.y2} out={-1} />
-      <Radiator y={U.front.y1} out={1} />
-      <WallSocket y={U.back.y2} out={-1} doorW={U.back.doorW} />
-      <WallSocket y={U.front.y1} out={1} doorW={U.front.doorW} />
       {LIGHTS.map(({ id, y, sw }) => (
         <group key={id}>
           <CeilingLight position={[RIDGE_X, UP_CEILING, y]} on={lights[id]} />
@@ -457,8 +462,6 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
       ))}
       <DoorLeaf y={U.back.y2} out={-1} doorW={U.back.doorW} />
       <DoorLeaf y={U.front.y1} out={1} doorW={U.front.doorW} />
-      <DoorFrame y={U.back.y2} doorW={U.back.doorW} wall={U.back.wall} />
-      <DoorFrame y={U.hall.y2} doorW={U.front.doorW} wall={U.front.wall} />
       {slopes && <><Slope side={-1} opacity={o} /><Slope side={1} opacity={o} /><FlatCeiling opacity={o} /></>}
     </group>
   )

@@ -1,9 +1,9 @@
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
-import { OrbitControls, PointerLockControls, Grid, Environment, Line, Text } from '@react-three/drei'
+import { OrbitControls, PointerLockControls, Grid, Environment } from '@react-three/drei'
 import { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
-  W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W, STEP_W_MEASURED, BATH_WALL, BATH_WALL_MEASURED, isOff, measuredLabel,
+  W_TOP, H_LEFT, W_BOTTOM, STEP_Y, BATH_WALL, 
   WALL_HEIGHT, WALL_THICK,
   ROOM_POLYGON, WALL_SEGMENTS,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
@@ -20,6 +20,7 @@ import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import StairRailing from './StairRailing'
+import Merged from './Merged'
 import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
 import { UpstairsModel, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
@@ -866,112 +867,6 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
   )
 }
 
-// ── Dimension annotations on the floor plane ──────────────────────
-// Each entry: edge endpoints in plan coords + an outward offset (plan)
-// and the length label. Drawn flat on the floor so it reads from above.
-const DIMS = [
-  { p: [0, 0],        q: [0, H_LEFT],        off: [-0.55, 0],  label: H_LEFT.toFixed(2) },
-  { p: [0, H_LEFT],   q: [W_BOTTOM, H_LEFT], off: [0, 0.55],   label: W_BOTTOM.toFixed(2) },
-  { p: [0, 0],        q: [W_TOP, 0],         off: [0, -0.55],  label: '3.30' },
-  { p: [W_BOTTOM, STEP_Y], q: [W_BOTTOM, H_LEFT], off: [0.55, 0], label: H_RIGHT.toFixed(2) },
-  { p: [W_TOP, 0],    q: [W_TOP, BATH_WALL], off: [0.45, 0],   label: measuredLabel(BATH_WALL_MEASURED, BATH_WALL), bad: isOff(BATH_WALL_MEASURED, BATH_WALL) },
-  { p: [W_TOP, STEP_Y], q: [W_BOTTOM, STEP_Y], off: [0, -0.45], label: measuredLabel(STEP_W_MEASURED, STEP_W), bad: isOff(STEP_W_MEASURED, STEP_W) },
-]
-
-function Dim({ p, q, off, label, bad = false }) {
-  const lineColor = bad ? '#ef4444' : '#e2b84a'
-  const y = 0.04
-  const a = [p[0] + off[0], y, p[1] + off[1]]
-  const b = [q[0] + off[0], y, q[1] + off[1]]
-  const mid = [(a[0] + b[0]) / 2, y + 0.01, (a[2] + b[2]) / 2]
-  // small ticks at each end
-  const tick = 0.12
-  const isVert = Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0])
-  const tA = isVert
-    ? [[a[0] - tick, y, a[2]], [a[0] + tick, y, a[2]]]
-    : [[a[0], y, a[2] - tick], [a[0], y, a[2] + tick]]
-  const tB = isVert
-    ? [[b[0] - tick, y, b[2]], [b[0] + tick, y, b[2]]]
-    : [[b[0], y, b[2] - tick], [b[0], y, b[2] + tick]]
-  return (
-    <group>
-      <Line points={[a, b]} color={lineColor} lineWidth={1.5} />
-      <Line points={tA} color={lineColor} lineWidth={1.5} />
-      <Line points={tB} color={lineColor} lineWidth={1.5} />
-      <Text position={mid} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.28}
-            color={bad ? '#ff6b6b' : '#f0d480'} anchorX="center" anchorY="middle"
-            outlineWidth={0.012} outlineColor="#1a1f2a">
-        {label}
-      </Text>
-    </group>
-  )
-}
-
-function Dimensions() {
-  return DIMS.map((d, i) => <Dim key={i} {...d} />)
-}
-
-// Stud placement dims: distance from the left wall (S2 & S3), the
-// distance from the front (bottom) wall for S3 and S1, and the spacing
-// between S2 and S3.
-function StudWallDims() {
-  const s2 = STUDS.find(s => s.id === 'S2')
-  const s3 = STUDS.find(s => s.id === 'S3')
-  return (
-    <group>
-      {STUDS.map(s => {
-        const offY = s.cy < H_LEFT / 2 ? -0.40 : 0.40
-        const items = []
-        if (s.id === 'S2' || s.id === 'S3') {
-          items.push(<Dim key="L" p={[0, s.cy]} q={[s.cx, s.cy]} off={[0, offY]} label={s.cx.toFixed(2)} />)
-        }
-        if (s.id === 'S3' || s.id === 'S1') {
-          const offX = s.id === 'S1' ? -0.30 : 0.30
-          items.push(<Dim key="F" p={[s.cx, s.cy]} q={[s.cx, H_LEFT]} off={[offX, 0]} label={(H_LEFT - s.cy).toFixed(2)} />)
-        }
-        if (s.id === 'S2') {
-          // distance to the back (top) wall
-          items.push(<Dim key="B" p={[s.cx, 0]} q={[s.cx, s.cy]} off={[0.30, 0]} label={s.cy.toFixed(2)} />)
-        }
-        return items.length ? <group key={s.id}>{items}</group> : null
-      })}
-      {/* spacing between S2 and S3 (same x line) */}
-      {s2 && s3 && (
-        <Dim p={[s2.cx, s2.cy]} q={[s3.cx, s3.cy]} off={[-0.40, 0]} label={(s3.cy - s2.cy).toFixed(2)} />
-      )}
-    </group>
-  )
-}
-
-// Clear distance between the kitchen counter front and stud S1
-function KitchenStudGap() {
-  const s1 = STUDS.find(s => s.id === 'S1')
-  if (!s1) return null
-  const rects = kitchenUnitRects()
-  const cabinetFrontX = Math.min(...rects.map(r => r.x1m))  // room-facing edge
-  const studX = s1.cx + STUD_SIZE / 2                       // stud face toward the counter
-  const z = s1.cy
-  const y = 0.06
-  const a = [studX, y, z]
-  const b = [cabinetFrontX, y, z]
-  const mid = [(studX + cabinetFrontX) / 2, y + 0.01, z]
-  const dist = cabinetFrontX - studX
-  const tick = 0.10
-  const col = '#4ec9b0'
-  return (
-    <group>
-      <Line points={[a, b]} color={col} lineWidth={2} />
-      <Line points={[[a[0], y, z - tick], [a[0], y, z + tick]]} color={col} lineWidth={2} />
-      <Line points={[[b[0], y, z - tick], [b[0], y, z + tick]]} color={col} lineWidth={2} />
-      <Text position={mid} rotation={[-Math.PI / 2, 0, 0]} fontSize={0.24}
-            color="#7fe9d6" anchorX="center" anchorY="middle"
-            outlineWidth={0.012} outlineColor="#1a1f2a">
-        {dist.toFixed(2)} m
-      </Text>
-    </group>
-  )
-}
-
 // ── Orbit (dollhouse) camera: damping + zoom/pan guardrails ──────────
 function OrbitCam({ cx, cy }) {
   const { camera } = useThree()
@@ -1082,13 +977,14 @@ function lampsNear(scene, ground, y, cy) {
 }
 
 // ── First-person walk-through ─────────────────────────────────────
-// Desktop: mouse-look (pointer lock) + W/S walk, A/D turn.
-// Touch: drag to look, on-screen buttons drive the same input ref.
+// Desktop: mouse-look (pointer lock) + WASD walk, ←/→ turn.
+// Touch: drag to look, a joystick drives the same input ref.
 function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   const { camera, gl, scene } = useThree()
   const EYE = 1.65
   const SPEED = 2.4   // m/s
   const TURN = 1.8    // rad/s
+  const vel = useRef(new THREE.Vector3()), spin = useRef(0)   // eased speed
   const yaw = useRef(0), pitch = useRef(0)
   const ground = useRef(0)                 // floor height under the camera
   const frames = useRef(0)
@@ -1104,11 +1000,14 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     else camera.lookAt(4.0 - cx, EYE, 4.8 - cy)
     const down = e => { inputRef.current[e.code] = true }
     const up   = e => { inputRef.current[e.code] = false }
+    const drop = () => { for (const k in inputRef.current) inputRef.current[k] = false }   // key-ups are lost while unfocused
+    window.addEventListener('blur', drop)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', drop)
     }
   }, [camera, cx, cy, isTouch, inputRef])
 
@@ -1116,18 +1015,24 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   useEffect(() => {
     if (!isTouch) return
     const el = gl.domElement
-    let lx = 0, ly = 0, active = false
-    const start = e => { const t = e.touches[0]; lx = t.clientX; ly = t.clientY; active = true }
+    // follow one finger that started on the model; the other may hold the joystick
+    let lx = 0, ly = 0, finger = null
+    const mine = e => [...e.changedTouches].find(t => t.identifier === finger)
+    const start = e => {
+      if (finger !== null) return
+      const t = e.changedTouches[0]
+      finger = t.identifier; lx = t.clientX; ly = t.clientY
+    }
     const move = e => {
-      if (!active) return
-      const t = e.touches[0]
+      e.preventDefault()
+      const t = mine(e)
+      if (!t) return
       yaw.current   -= (t.clientX - lx) * 0.005
       pitch.current  = Math.max(-1.2, Math.min(1.2, pitch.current - (t.clientY - ly) * 0.005))
       lx = t.clientX; ly = t.clientY
       applyLook()
-      e.preventDefault()
     }
-    const end = () => { active = false }
+    const end = e => { if (mine(e)) finger = null }
     el.addEventListener('touchstart', start, { passive: true })
     el.addEventListener('touchmove', move, { passive: false })
     el.addEventListener('touchend', end)
@@ -1163,38 +1068,45 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     return () => window.removeEventListener('click', onClick)
   }, [camera, cx, cy, switches])
 
-  useFrame((_, delta) => {
+  useFrame((_, frame) => {
+    const delta = Math.min(frame, 0.05)      // a stalled frame must not become a leap
     const k = inputRef.current
-    let f = 0, t = 0
-    if (k.KeyW || k.ArrowUp)    f += 1
-    if (k.KeyS || k.ArrowDown)  f -= 1
-    if (k.KeyA || k.ArrowLeft)  t += 1   // turn left
-    if (k.KeyD || k.ArrowRight) t -= 1   // turn right
-    if (t) {
-      if (isTouch) { yaw.current += t * TURN * delta; applyLook() }
-      else camera.rotateOnWorldAxis(WORLD_UP, t * TURN * delta)
+    // forward, sideways (right) and turn (left), each -1..1
+    let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (k.stickY || 0)
+    let r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + (k.stickX || 0)
+    const t = (k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)
+    const size = Math.hypot(f, r)
+    if (size > 1) { f /= size; r /= size }
+
+    spin.current += (t * TURN - spin.current) * (1 - Math.exp(-delta * 12))
+    if (Math.abs(spin.current) > 0.01) {
+      if (isTouch) { yaw.current += spin.current * delta; applyLook() }
+      else camera.rotateOnWorldAxis(WORLD_UP, spin.current * delta)
     }
-    if (f) {
-      const dir = new THREE.Vector3()
-      camera.getWorldDirection(dir)
-      dir.y = 0
-      if (dir.lengthSq() > 0) {
-        dir.normalize().multiplyScalar(f * SPEED * delta)
-        const step = (dx, dz) => {
-          const nx = camera.position.x + dx, nz = camera.position.z + dz
-          const curG = ground.current
-          if (!(isUp(curG) ? walkClearUp : walkClear)(nx + cx, nz + cy)) return false
-          // only allow a small height change per step, so you can't hop onto
-          // an elevated tread from the side — you must walk up from the bottom.
-          const newG = groundHeight(nx + cx, nz + cy, curG)
-          if (Math.abs(newG - curG) > 0.30) return false
-          camera.position.x = nx; camera.position.z = nz; ground.current = newG; return true
-        }
-        if (!step(dir.x, dir.z)) { step(dir.x, 0); step(0, dir.z) }
+
+    // ease towards the wanted speed: soft start, slightly quicker stop
+    const ahead = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+    const right = new THREE.Vector3().crossVectors(ahead, WORLD_UP)
+    const want = ahead.multiplyScalar(f * SPEED).addScaledVector(right, r * SPEED)
+    const v = vel.current.lerp(want, 1 - Math.exp(-delta * (size ? 8 : 12)))
+    if (v.lengthSq() > 0.0004) {
+      const step = (dx, dz) => {
+        const nx = camera.position.x + dx, nz = camera.position.z + dz
+        const curG = ground.current
+        if (!(isUp(curG) ? walkClearUp : walkClear)(nx + cx, nz + cy)) return false
+        // only allow a small height change per step, so you can't hop onto
+        // an elevated tread from the side — you must walk up from the bottom.
+        const newG = groundHeight(nx + cx, nz + cy, curG)
+        if (Math.abs(newG - curG) > 0.30) return false
+        camera.position.x = nx; camera.position.z = nz; ground.current = newG; return true
+      }
+      if (!step(v.x * delta, v.z * delta)) {              // slide along what is in the way
+        if (!step(v.x * delta, 0)) v.x = 0
+        if (!step(0, v.z * delta)) v.z = 0
       }
     }
     // ride the stair ramp (or stay at eye height on the current floor)
-    camera.position.y = ground.current + EYE
+    camera.position.y += (ground.current + EYE - camera.position.y) * (1 - Math.exp(-delta * 15))
     // Each set of lamps needs its own shaders: build them all while entering, so
     // that changing floors does not stall.
     if (frames.current < 10 && ++frames.current === 10) {
@@ -1211,26 +1123,43 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   return isTouch ? null : <PointerLockControls />
 }
 
-// Press-and-hold button that drives a key flag in the shared walk input.
-function HoldButton({ code, inputRef, label }) {
-  const set = v => e => { e.preventDefault(); inputRef.current[code] = v }
+// On-screen joystick (touch): writes stickX / stickY (-1..1, forward is +) into inputRef.
+function Joystick({ inputRef }) {
+  const R = 58, KNOB = 27
+  const knob = useRef()
+  const put = (x, y) => {
+    inputRef.current.stickX = x; inputRef.current.stickY = -y
+    knob.current.style.transform = `translate(${x * (R - KNOB)}px, ${y * (R - KNOB)}px)`
+  }
+  const track = e => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const b = e.currentTarget.getBoundingClientRect()
+    const x = (e.clientX - b.left - R) / (R - 12), y = (e.clientY - b.top - R) / (R - 12)
+    const d = Math.hypot(x, y)
+    if (d < 0.12) put(0, 0)                               // small dead zone
+    else put(x / Math.max(1, d), y / Math.max(1, d))
+  }
+  const release = () => put(0, 0)
   return (
-    <button
-      onPointerDown={set(true)} onPointerUp={set(false)}
-      onPointerLeave={set(false)} onPointerCancel={set(false)}
+    <div
+      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); track(e) }}
+      onPointerMove={track} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={e => e.preventDefault()}
+      aria-label="Walk"
       style={{
-        width: 56, height: 56, borderRadius: 12, fontSize: 22, fontWeight: 700,
-        color: '#1a1f2a', background: 'rgba(255,255,255,0.85)',
-        border: '1px solid rgba(0,0,0,0.15)', touchAction: 'none', userSelect: 'none',
-        WebkitUserSelect: 'none', backdropFilter: 'blur(6px)',
+        position: 'absolute', bottom: 64, left: 20, width: 2 * R, height: 2 * R, borderRadius: '50%',
+        background: 'rgba(0,0,0,0.28)', border: '2px solid rgba(255,255,255,0.6)', boxSizing: 'border-box',
+        display: 'grid', placeItems: 'center',
+        touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
       }}
-    >{label}</button>
+    >
+      <div ref={knob} style={{ width: 2 * KNOB, height: 2 * KNOB, borderRadius: '50%', pointerEvents: 'none',
+                               background: 'rgba(255,255,255,0.88)', boxShadow: '0 1px 4px rgba(0,0,0,0.35)' }} />
+    </div>
   )
 }
 
 export default function Cabin3D() {
-  const [showDims, setShowDims] = useState(false)
   const [tileIdx, setTileIdx] = useState(0)
   const tile = FLOOR_OPTIONS[tileIdx]
   const [slatIdx, setSlatIdx] = useState(0)
@@ -1307,38 +1236,45 @@ export default function Cabin3D() {
           {showRoof && <SlopeLining opacity={wallOpacity} />}
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
           <RecessedOpening op={ENTRANCE_OP} outward={1} />
+          <Merged rev={`${showRoof}${slat.color}`}>
+            <Studs />
+            <TieBeams />
+            {showRoof && <CrossJoists />}
+            {showRoof && <BathroomJoists />}
+            <Staircase />
+            <StairRailing color={slat.color} />
+            <Kitchen3D />
+            <Bar3D />
+            <Couch3D />
+            <CoffeeTable3D />
+            <Sideboard3D />
+            <Couch3D data={ARMCHAIR} />
+            <Tv3D />
+            <SocketPlate count={COUNTER_SOCKET.count} position={[COUNTER_SOCKET.x, COUNTER_SOCKET.fromFloor, COUNTER_SOCKET.y]}
+                         rotation={[0, COUNTER_SOCKET.turn, 0]} />
+            <SocketPlate count={TV_SOCKET.count} position={[TV_SOCKET.x, TV_SOCKET.fromFloor, TV_SOCKET.y]} rotation={[0, TV_SOCKET.turn, 0]} />
+            <SocketPlate count={BACK_SOCKET.count} position={[BACK_SOCKET.x, BACK_SOCKET.fromFloor, BACK_SOCKET.y]} />
+            <SocketPlate count={STAIR_SOCKET.count} vertical position={[STAIR_SOCKET.x, STAIR_SOCKET.fromFloor, STAIR_SOCKET.y]} />
+          </Merged>
           {/* remaining vertical walls (not under the slope) stay full height */}
           {WALL_SEGMENTS.filter(s => s.id !== 'top' && s.id !== 'bottom').map(seg => (
             <Wall key={seg.id} from={seg.from} to={seg.to} height={WALL_HEIGHT}
                   out={seg.out} thick={seg.thick} ext={seg.ext} opacity={wallOpacity}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
-          <Studs />
-          <TieBeams />
-          {showRoof && <CrossJoists />}
-          {showRoof && <BathroomJoists />}
           {showRoof && <DrywallCeiling />}
           {showRoof && <BathroomDrywall />}
           {showRoof && <KitchenSpots on={lightsOn} showFixtures />}
           {showRoof && <StairLinkDrywall />}
-          <Staircase />
-          <StairRailing color={slat.color} />
-          <Kitchen3D />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
-          <Bar3D />
           {showRoof && <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />}
           {showRoof && <JoistPendant on={livingOn} cx={COFFEE.cx} cy={COFFEE.cy}
                                       coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
-          <Couch3D />
-          <CoffeeTable3D />
           {/* flush floor socket under the coffee table */}
           <mesh position={[FLOOR_SOCKET.cx, 0.004, FLOOR_SOCKET.cy]}>
             <boxGeometry args={[FLOOR_SOCKET.size, 0.008, FLOOR_SOCKET.size]} />
             <meshStandardMaterial color="#8d9196" roughness={0.35} metalness={0.7} />
           </mesh>
-          <Sideboard3D />
-          <Couch3D data={ARMCHAIR} />
-          <Tv3D />
           {showRoof && <Roof />}
           {TRIPLE_PLATES.map(p => (
             <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
@@ -1347,13 +1283,8 @@ export default function Cabin3D() {
                            gangs={p.gangs.map(g => circuits[g])} />
             </group>
           ))}
-          <SocketPlate count={COUNTER_SOCKET.count} position={[COUNTER_SOCKET.x, COUNTER_SOCKET.fromFloor, COUNTER_SOCKET.y]}
-                       rotation={[0, COUNTER_SOCKET.turn, 0]} />
           <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
           {showRoof && <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />}
-          <SocketPlate count={TV_SOCKET.count} position={[TV_SOCKET.x, TV_SOCKET.fromFloor, TV_SOCKET.y]} rotation={[0, TV_SOCKET.turn, 0]} />
-          <SocketPlate count={BACK_SOCKET.count} position={[BACK_SOCKET.x, BACK_SOCKET.fromFloor, BACK_SOCKET.y]} />
-          <SocketPlate count={STAIR_SOCKET.count} vertical position={[STAIR_SOCKET.x, STAIR_SOCKET.fromFloor, STAIR_SOCKET.y]} />
           <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
                        gangs={[{ on: bathOn, toggle: toggleBath }]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}
@@ -1362,9 +1293,6 @@ export default function Cabin3D() {
             <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={walk} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
           )}
           {!walk && <Person at={personAt} />}
-          {showDims && <Dimensions />}
-          {showDims && <StudWallDims />}
-          {showDims && <KitchenStudGap />}
           </FloorTile.Provider>
         </group>
 
@@ -1404,22 +1332,22 @@ export default function Cabin3D() {
         >
           {showRoof ? 'Hide roof' : 'Show roof'}
         </button>
-        <button
-          onClick={() => setShowUp(u => !u)}
-          disabled={walk}
-          title={walk ? 'Always shown while walking' : undefined}
-          style={{
-            pointerEvents: 'auto',
-            padding: '7px 14px', borderRadius: 6, cursor: walk ? 'default' : 'pointer',
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: showUp || walk ? '#d9b382' : 'rgba(0,0,0,0.45)',
-            color: showUp || walk ? '#1a1f2a' : '#cbd5e1',
-            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
-            backdropFilter: 'blur(8px)',
-          }}
-        >
-          {walk ? 'Upstairs: take the stairs' : showUp ? 'Hide upstairs' : 'Show upstairs'}
-        </button>
+        {!walk && (
+          <button
+            onClick={() => setShowUp(u => !u)}
+            style={{
+              pointerEvents: 'auto',
+              padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+              border: '1px solid rgba(255,255,255,0.15)',
+              background: showUp ? '#d9b382' : 'rgba(0,0,0,0.45)',
+              color: showUp ? '#1a1f2a' : '#cbd5e1',
+              fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            {showUp ? 'Hide upstairs' : 'Show upstairs'}
+          </button>
+        )}
         <button
           onClick={() => setTileIdx(i => (i + 1) % FLOOR_OPTIONS.length)}
           title="Switch floor tile"
@@ -1452,20 +1380,6 @@ export default function Cabin3D() {
                          verticalAlign: -1, background: slat.color, border: '1px solid rgba(255,255,255,0.4)' }} />
           Slats: {slat.name}
         </button>
-        <button
-          onClick={() => setShowDims(d => !d)}
-          style={{
-            pointerEvents: 'auto',
-            padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: showDims ? '#e2b84a' : 'rgba(0,0,0,0.45)',
-            color: showDims ? '#1a1f2a' : '#cbd5e1',
-            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
-            backdropFilter: 'blur(8px)',
-          }}
-        >
-          {showDims ? 'Hide dimensions' : 'Show dimensions'}
-        </button>
       </div>
       {walk && !isTouch && (
         <div style={{
@@ -1475,20 +1389,7 @@ export default function Cabin3D() {
           pointerEvents: 'none',
         }} />
       )}
-      {walk && isTouch && (
-        <>
-          {/* turn buttons (bottom-left) */}
-          <div style={{ position: 'absolute', bottom: 22, left: 18, display: 'flex', gap: 10 }}>
-            <HoldButton code="KeyA" inputRef={walkInput} label="‹" />
-            <HoldButton code="KeyD" inputRef={walkInput} label="›" />
-          </div>
-          {/* walk buttons (bottom-right) */}
-          <div style={{ position: 'absolute', bottom: 22, right: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <HoldButton code="KeyW" inputRef={walkInput} label="▲" />
-            <HoldButton code="KeyS" inputRef={walkInput} label="▼" />
-          </div>
-        </>
-      )}
+      {walk && isTouch && <Joystick inputRef={walkInput} />}
       <div style={{
         position: 'absolute', bottom: 24, left: 24,
         color: '#cbd5e1', fontFamily: 'system-ui, sans-serif', fontSize: 12,
@@ -1497,8 +1398,8 @@ export default function Cabin3D() {
       }}>
         {walk
           ? (isTouch
-              ? 'Drag to look around · ▲▼ to walk · ‹› to turn · tap a switch to use it'
-              : 'W / S walk · A / D turn · click for mouse-look · aim at a switch & click to use · Esc to release')
+              ? 'Joystick to walk · drag to look around · tap a switch to use it'
+              : 'W A S D walk · ← → turn · click for mouse-look · aim at a switch & click to use · Esc to release')
           : 'Drag to orbit · Scroll to zoom · Click the floor to move the figure'}
         {'  ·  Area ≈ '}{FLOOR_AREA.toFixed(1)} m²
       </div>
