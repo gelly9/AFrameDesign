@@ -401,6 +401,23 @@ export const UPSTAIRS = {
   // Both end walls are fully glazed, split by a timber post and two bars.
   glazing: { bars: [0.88, 1.87], barH: 0.14, frame: 0.09, thick: 0.07, post: 0.15 },
 }
+// Brown plank parquet in the rooms and the hall, laid toward the glazing.
+export const UP_PARQUET = { w: 0.18, l: 2.00, color: '#80593a', joint: '#3b2616' }
+// Platform beds against the glazing, wall to wall, head at the glass. The back
+// room's platform is shallower to leave 0.88m in front of the door.
+export const UP_BED = {
+  w: 1.60, l: 2.00, t: 0.20, // mattress
+  h: 0.30, top: 0.35,        // platform / top of the mattress: sunk 15cm, 5cm proud
+  gap: 0.08,                 // off the glazing: clears the post, lets air pass
+  depth: { back: 2.12, front: 2.30 },
+  // natural oak boards: lighter than the parquet, matches the post and door frames
+  wood: { w: 0.24, l: 2.40, color: '#c9a273', joint: '#8a6a45' },
+  // Reading lamps standing on the platform beside the pillows
+  lamp: { x: 1.04, y: 0.40 },        // from the center line / the glazing
+  // Bedding drawers on both sides of the mattress, pulled out from the front.
+  // Their length is limited by the free floor (0.78m at the back room's radiator).
+  drawer: { x1: 0.93, x2: 1.73, h: 0.23, len: { back: 0.75, front: 1.20 } },   // x from the center line
+}
 // Upright radiators, one per room, on the partition's 1.17m piece beside the
 // door. The slope limits the height there: the outer top corner clears it by 4cm.
 export const UP_RADIATOR = { w: 0.40, h: 1.00, d: 0.10, fromFloor: 0.12, fromDoor: 0.08 }

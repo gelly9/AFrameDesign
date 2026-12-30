@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, JOIST_BOTTOM } from './cabinData.js'
-import { WhitePaint } from './materials'
+import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, JOIST_BOTTOM } from './cabinData.js'
+import { WhitePaint, TrueColorMaterial } from './materials'
+import PlatformBed from './PlatformBed'
+import { parquetTexture } from './floorTiles'
 
 const FONT = "'Helvetica Neue', Arial, sans-serif"
 const Y1 = U.back.y1, Y2 = U.front.y2            // room faces of the back and front glazing
@@ -68,6 +70,29 @@ function Plan() {
   return (
     <svg viewBox={`0 0 ${W + 190} ${H + 130}`} width="100%" style={{ display: 'block' }} fontFamily={FONT}>
       <rect x={px(U.x1)} y={py(Y1)} width={W} height={H} fill="#efebe0" />
+      {/* platform beds: platform, mattress, pillows */}
+      {[[Y1, 1, BED.depth.back, BED.drawer.len.back], [Y2, -1, BED.depth.front, BED.drawer.len.front]].map(([y, d, depth, len]) => {
+        const box = (x, w, a, b, props) => (
+          <rect x={px(x)} y={py(Math.min(y + d * a, y + d * b))} width={w * S} height={(b - a) * S} {...props} />
+        )
+        return (
+          <g key={y}>
+            {box(U.x1 + BED.h / TAN, U.width - 2 * BED.h / TAN, BED.gap, depth, { fill: '#d9bb92', stroke: '#8a6a45' })}
+            {box(RIDGE_X - BED.w / 2, BED.w, BED.gap, BED.gap + BED.l, { fill: '#f6f2ea', stroke: '#8b7a63', rx: 4 })}
+            {[-BED.drawer.x2, BED.drawer.x1].map(o => (
+              <g key={o}>
+                {box(RIDGE_X + o, BED.drawer.x2 - BED.drawer.x1, depth - len, depth, { fill: 'none', stroke: '#4a3322', strokeDasharray: '5 3' })}
+                <text x={px(RIDGE_X + o + (BED.drawer.x2 - BED.drawer.x1) / 2)} y={py(y + d * (depth - len / 2)) + 4} textAnchor="middle" fontSize={9} fontWeight={600} fill="#4a3322">DRAWER</text>
+              </g>
+            ))}
+            {[-1, 1].map(k => (
+              <circle key={k} cx={px(RIDGE_X + k * BED.lamp.x)} cy={py(y + d * BED.lamp.y)} r={5.5} fill="#ffd98a" stroke={INK} strokeWidth={1.4} />
+            ))}
+            {[-0.71, 0.06].map(o => <g key={o}>{box(RIDGE_X + o, 0.65, BED.gap + 0.06, BED.gap + 0.46, { fill: '#fff', stroke: '#b9ad98', rx: 5 })}</g>)}
+            <text x={cx} y={py(y + d * 0.75) + 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="#8b7a63">BED {BED.w.toFixed(2)} × {BED.l.toFixed(2)}</text>
+          </g>
+        )
+      })}
       {/* under 1.80m headroom */}
       {[U.x1, U.x2 - STAND].map(x => (
         <rect key={x} x={px(x)} y={py(Y1)} width={STAND * S} height={H} fill="#c9a26a" opacity={0.2} />
@@ -148,7 +173,7 @@ function UpFloor() {
     g.rotateX(Math.PI / 2)                       // plan y → world z, thickness downward
     return g
   }, [])
-  return <mesh geometry={geo} receiveShadow><meshStandardMaterial color="#b98f5e" roughness={0.8} side={THREE.DoubleSide} /></mesh>
+  return <mesh geometry={geo} receiveShadow><TrueColorMaterial map={parquetTexture(UP_PARQUET)} roughness={0.65} side={THREE.DoubleSide} /></mesh>
 }
 
 function Slope({ side, opacity }) {
@@ -309,6 +334,8 @@ export function UpstairsModel({ solid = false, slopes = true }) {
       <GlassGable y={Y2} out={1} />
       <Partition3D y={U.back.y2} thick={U.back.wall} doorW={U.back.doorW} opacity={solid ? 1 : 0.9} />
       <Partition3D y={U.hall.y2} thick={U.front.wall} doorW={U.front.doorW} opacity={solid ? 1 : 0.9} />
+      <PlatformBed y={Y1} dir={1} depth={BED.depth.back} drawerLen={BED.drawer.len.back} />
+      <PlatformBed y={Y2} dir={-1} depth={BED.depth.front} drawerLen={BED.drawer.len.front} />
       <AirCon y={U.back.y2} out={-1} />
       <AirCon y={U.front.y1} out={1} />
       <Radiator y={U.back.y2} out={-1} />
@@ -333,7 +360,7 @@ function Scene({ roof }) {
         </mesh>
       ))}
       {/* 1.80m figure in the front room */}
-      <group position={[RIDGE_X, 0, 6.2]}>
+      <group position={[RIDGE_X, 0, 5.4]}>
         <mesh position={[0, 0.77, 0]} castShadow><capsuleGeometry args={[0.17, 1.2, 6, 16]} /><meshStandardMaterial color="#3f5d73" /></mesh>
         <mesh position={[0, 1.68, 0]} castShadow><sphereGeometry args={[0.12, 20, 20]} /><meshStandardMaterial color="#caa07a" /></mesh>
       </group>
@@ -346,7 +373,7 @@ export default function Upstairs() {
   return (
     <div style={{ padding: 24, fontFamily: FONT }}>
       <h1 style={{ margin: '0 0 4px', fontSize: 24, color: '#1a1a2e' }}>Upstairs</h1>
-      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back.</p>
+      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back. Click a drawer under a bed to pull it out, or a reading lamp to turn it (book, wall, off).</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}><Plan /></div>
         <div style={{ height: '80vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>

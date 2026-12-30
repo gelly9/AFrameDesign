@@ -22,7 +22,7 @@ import { TrueColorMaterial, WhitePaint } from './materials'
 import { UpstairsModel } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, UP_FLOOR, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -1034,8 +1034,8 @@ function walkClearUp(x, y) {
   if (upHeadroom(x) < 1.75) return false
   const inDoor = r => x >= x1 + doorFrom + 0.15 && x <= x1 + doorFrom + r.doorW - 0.15
   return inHall
-    || (y >= back.y1 + 0.25 && y <= back.y2 - 0.18)
-    || (y >= front.y1 + 0.18 && y <= front.y2 - 0.25)
+    || (y >= back.y1 + UP_BED.depth.back + 0.2 && y <= back.y2 - 0.18)
+    || (y >= front.y1 + 0.18 && y <= front.y2 - UP_BED.depth.front - 0.2)
     || (inDoor(back)  && y > back.y2 - 0.2  && y < hall.y1 + 0.1)
     || (inDoor(front) && y > hall.y2 - 0.1  && y < front.y1 + 0.2)
 }

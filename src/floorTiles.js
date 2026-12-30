@@ -65,3 +65,49 @@ export function floorTexture(option) {
   tex.anisotropy = 8
   return (cache[option.id] = tex)
 }
+
+// Plank texture (parquet, bed platform), drawn to scale, planks running along y (toward the
+// glazing) with staggered end joints. One repeat is 8 planks × 2 plank lengths.
+export function parquetTexture(p) {
+  if (cache[p.color]) return cache[p.color]
+  const N = 8, W = 1024, H = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const g = canvas.getContext('2d')
+  const rand = rng(21)
+  const pw = W / N, pl = H / 2
+  const base = new THREE.Color(p.color)
+  const starts = [0, 0.38, 0.72, 0.18, 0.55, 0.88, 0.3, 0.64]
+  for (let i = 0; i < N; i++) for (let k = 0; k < 2; k++) {
+    const tone = base.clone().offsetHSL((rand() - 0.5) * 0.012, (rand() - 0.5) * 0.05, (rand() - 0.5) * 0.075)
+    const grain = Array.from({ length: 26 }, () => ({
+      x: rand() * pw, w: 0.6 + rand() * 1.8, a: 0.05 + rand() * 0.11, s: rand() * 6, d: rand() < 0.7,
+    }))
+    const y0 = (starts[i] + k) * pl
+    for (const y of [y0, y0 - H]) {              // draw twice so it wraps
+      if (y > H || y + pl < 0) continue
+      g.save()
+      g.beginPath(); g.rect(i * pw, y, pw, pl); g.clip()
+      g.fillStyle = `#${tone.getHexString()}`
+      g.fillRect(i * pw, y, pw, pl)
+      for (const l of grain) {
+        g.strokeStyle = l.d ? `rgba(40,20,8,${l.a})` : `rgba(255,225,185,${l.a})`
+        g.lineWidth = l.w
+        g.beginPath()
+        for (let t = 0; t <= pl; t += 32) g.lineTo(i * pw + l.x + Math.sin(t / 170 + l.s) * 3, y + t)
+        g.stroke()
+      }
+      // beveled joints
+      g.fillStyle = p.joint
+      g.fillRect(i * pw, y, 1.6, pl)
+      g.fillRect(i * pw, y, pw, 1.6)
+      g.restore()
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / (N * p.w), 1 / (2 * p.l))
+  tex.anisotropy = 8
+  return (cache[p.color] = tex)
+}
