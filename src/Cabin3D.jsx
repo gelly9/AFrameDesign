@@ -37,7 +37,7 @@ const OPENINGS = [
     p: [ENTRANCE.fromLeft, H_LEFT],
     q: [ENTRANCE.fromLeft + ENTRANCE.width, H_LEFT],
     sill: 0, h: ENTRANCE.height,
-    recess: ENTRANCE.recess, glass: ENTRANCE.glass, cols: ENTRANCE.cols, transom: ENTRANCE.transom,
+    recess: ENTRANCE.recess, glass: ENTRANCE.glass, cols: ENTRANCE.cols, doorCols: ENTRANCE.doorCols, transom: ENTRANCE.transom,
   },
   // Terrace door — right wall, just below the inner step wall (STEP_Y + fromTop)
   {
@@ -117,6 +117,7 @@ function blockedRects() {
   }
   rects.push(foot(COUCH.cx, COUCH.cy, COUCH.w, COUCH.d, COUCH.facing))
   rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
+  rects.push(foot(ARMCHAIR.cx, ARMCHAIR.cy, ARMCHAIR.w, ARMCHAIR.d, ARMCHAIR.facing))
   const tvX = TV.footprint.map(p => p[0]), tvY = TV.footprint.map(p => p[1])
   rects.push([Math.min(...tvX), Math.min(...tvY), Math.max(...tvX), Math.max(...tvY)])
   return rects
@@ -200,6 +201,34 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
       </mesh>
     )
   }
+
+  // door leaves among the columns: a sash inside the frame, with a lever
+  // handle on both faces at the edge where the two leaves meet
+  const doorCols = op.doorCols || []
+  const sash = 0.07, colW = w / cols
+  const meetX = cx - w / 2 + colW * (doorCols[0] + doorCols.length / 2)
+  const leafTop = op.transom ? top - op.transom * h - barT / 2 : top - barT
+  const leafBot = cy - h / 2 + barT
+  doorCols.forEach(j => {
+    const lx = cx - w / 2 + (j + 0.5) * colW
+    const innerW = colW - barT, midY = (leafTop + leafBot) / 2
+    const side = Math.sign(meetX - lx)
+    const parts = [
+      [[lx, leafTop - sash / 2, 0], [innerW, sash, 0.07]],
+      [[lx, leafBot + sash / 2, 0], [innerW, sash, 0.07]],
+      [[lx - innerW / 2 + sash / 2, midY, 0], [sash, leafTop - leafBot, 0.07]],
+      [[lx + innerW / 2 - sash / 2, midY, 0], [sash, leafTop - leafBot, 0.07]],
+    ]
+    parts.forEach(([position, args], i) => bars.push(
+      <mesh key={`d${j}-${i}`} position={position}><boxGeometry args={args} /><meshStandardMaterial color="#3a2a1a" roughness={0.6} /></mesh>
+    ))
+    for (const z of [-1, 1]) bars.push(
+      <mesh key={`d${j}h${z}`} position={[lx + side * (innerW / 2 - sash / 2 - 0.04), cy - h / 2 + 1.05, z * 0.06]}>
+        <boxGeometry args={[0.13, 0.025, 0.03]} />
+        <meshStandardMaterial color="#c9ccd0" roughness={0.35} metalness={0.7} />
+      </mesh>
+    )
+  })
 
   // even horizontal mullions (when panes specify rows)
   for (let k = 1; k < rows; k++) {
@@ -1148,7 +1177,7 @@ export default function Cabin3D() {
     { pos: SWITCH_KITCHEN, toggle: toggleLights },
     { pos: SWITCH_DINING,  toggle: toggleDining },
   ], [toggleLights, toggleDining])
-  const [personAt, setPersonAt] = useState([1.6, 6.3])
+  const [personAt, setPersonAt] = useState([2.4, 4.0])
   const walkInput = useRef({})
   const isTouch = useMemo(() => typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window), [])
@@ -1208,9 +1237,11 @@ export default function Cabin3D() {
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
           <Bar3D />
           {showRoof && <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />}
-          {showRoof && <JoistPendant on={lightsOn} cx={COFFEE.cx} cy={COFFEE.cy} coneBottom={1.50} />}
+          {showRoof && <JoistPendant on={lightsOn} cx={COFFEE.cx} cy={COFFEE.cy}
+                                      coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
           <Couch3D />
           <CoffeeTable3D />
+          <Couch3D data={ARMCHAIR} />
           <Tv3D />
           {showRoof && <Roof />}
           {!walk && <Person at={personAt} />}

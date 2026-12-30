@@ -86,6 +86,8 @@ export const WALL_SEGMENTS = [
 export const WINDOW_RECESS = 0.10
 
 // ── Entrance (bottom wall) — A-frame glass facade, 4 panels + transom ─
+// Only the two panels on the kitchen side open (double door); the two next
+// to the TV corner are fixed windows.
 export const ENTRANCE = {
   wall: 'bottom',
   fromLeft: 1.41,
@@ -94,6 +96,7 @@ export const ENTRANCE = {
   recess:   WINDOW_RECESS,
   glass:    true,
   cols:     4,
+  doorCols: [2, 3],   // 0-based, from the left
   transom:  0.18,
 }
 
@@ -235,34 +238,42 @@ export const BAR = {
 }
 
 // ── Couch ─────────────────────────────────────────────────────────
-// 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
-// toward the TV on the A-frame wall, so the view threads between S2/S3.
+// Straight 3-seater with slim arms, at 45° (parallel to the corner TV) and
+// slid ~5° off its axis toward the fixed front windows, which leaves room
+// for the armchair against stud S3.
+// The gap to the bar stools is the way from the entrance to the stairs
+// and bathroom.
 export const COUCH = {
-  cx: 2.38, cy: H_LEFT - 1.91,   // on the TV's NE sightline, ~2.00m from the screen
-  w: 2.10,              // seating width (along the wall it backs onto)
+  cx: 2.38, cy: H_LEFT - 1.70,
+  w: 2.00,              // overall width, arms included
   d: 0.84,              // depth (toward the facing direction)
-  h: 0.85,              // height (3D)
+  h: 0.80,              // back height (3D)
+  armW: 0.10, seats: 3,
+  fabric: '#d3c7b2', fabricDk: '#b3a68f',   // sand
   facing: 'southwest',  // faces the SW-corner TV along the diagonal
 }
 
 // ── Coffee table ──────────────────────────────────────────────────
-// Small rectangular table on the TV↔couch sightline,
-// midway between them, long axis parallel to the couch.
+// Parallel to the couch: 0.38m from it, and 0.55m from the TV cabinet so
+// the cabinet's 0.53m doors can open fully.
 export const COFFEE = {
-  cx: 1.54, cy: H_LEFT - 1.07,   // on the sightline, ~51cm from both the couch and the TV cabinet
+  cx: 1.655, cy: H_LEFT - 0.975,
   w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
-  d: 0.50,              // short axis (along the sightline)
+  d: 0.45,              // short axis (toward the TV)
   h: 0.40,              // table height
+  lampDrop: 0.51,       // pendant above it: ceiling drywall → bottom of the shade
   facing: 'northeast',  // aligned with the 45° diagonal
 }
 
-// ── Armchair (single seat) ────────────────────────────────────────
-// SE of the couch and a little forward, facing the TV. Placed so the
-// sightline passes south of the couch and clear of the studs.
+// ── Armchair (fourth seat) ────────────────────────────────────────
+// Compact chair beside the couch, its back flat against stud S3's front
+// face, looking toward the TV corner.
 export const ARMCHAIR = {
-  cx: 1.10, cy: H_LEFT - 2.86,   // back against stud S3; faces the TV (south)
-  w: 0.70, d: 0.72, h: 0.78,
-  facing: 'south',      // back toward stud S3 (north), faces the TV
+  cx: 1.08, cy: H_LEFT - 3.05 + STUD_SIZE / 2 + 0.72 / 2,   // 3.05 = S3's center
+  w: 0.68, d: 0.72, h: 0.75,
+  armW: 0.08, seats: 1,
+  fabric: '#8a8f72', fabricDk: '#6f7459',   // muted olive
+  facing: 'south',
 }
 
 // ── TV / corner cabinet ───────────────────────────────────────────

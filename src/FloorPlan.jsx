@@ -320,17 +320,24 @@ export default function FloorPlan() {
             const mx = ex1 + ((ex2 - ex1) * i) / cols
             mullions.push(<line key={i} x1={mx} y1={ey + rec} x2={mx} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={1.4} />)
           }
+          const colW = (ex2 - ex1) / cols
+          const doors = ENTRANCE.doorCols
+          const dx1 = ex1 + doors[0] * colW, dx2 = dx1 + doors.length * colW
           return (
             <g>
               <rect x={ex1} y={ey} width={ex2 - ex1} height={rec} fill="#f0ebe0" />
               <rect x={ex1} y={ey + rec} width={ex2 - ex1} height={BAND - rec}
                     fill="rgba(147,210,235,0.4)" stroke={C.opening} strokeWidth={1.5} />
+              {/* door leaves (the other panels are fixed glass) */}
+              <rect x={dx1} y={ey + rec} width={dx2 - dx1} height={BAND - rec} fill="#8a6a45" fillOpacity={0.75} />
               {mullions}
               {/* jambs */}
               <line x1={ex1} y1={ey} x2={ex1} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={3} strokeLinecap="round" />
               <line x1={ex2} y1={ey} x2={ex2} y2={ey + BAND} stroke="#1e1e1e" strokeWidth={3} strokeLinecap="round" />
-              <text x={(ex1 + ex2) / 2} y={ey + BAND + 14} textAnchor="middle"
-                    fontSize={11} fill={C.opening} fontWeight={700} letterSpacing={1.5} fontFamily={FONT}>ENTRANCE</text>
+              <text x={(ex1 + dx1) / 2} y={ey + BAND + 14} textAnchor="middle"
+                    fontSize={11} fill={C.opening} fontWeight={700} letterSpacing={1.5} fontFamily={FONT}>WINDOW</text>
+              <text x={(dx1 + dx2) / 2} y={ey + BAND + 14} textAnchor="middle"
+                    fontSize={11} fill={C.stud} fontWeight={700} letterSpacing={1.5} fontFamily={FONT}>ENTRANCE</text>
             </g>
           )
         })()}
@@ -399,6 +406,7 @@ export default function FloorPlan() {
         {/* Couch + TV */}
         <Couch px={px} py={py} scale={SCALE} />
         <CoffeeTable px={px} py={py} scale={SCALE} />
+        <Couch px={px} py={py} scale={SCALE} data={ARMCHAIR} />
         <Tv px={px} py={py} scale={SCALE} />
         <Pendant px={px} py={py} scale={SCALE} />
         {/* TV cabinet: front width (at 45°) and its reach along the front wall */}
