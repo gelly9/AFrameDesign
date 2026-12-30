@@ -3,7 +3,7 @@ import { OrbitControls, PointerLockControls, Grid, Environment, Line, Text } fro
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
-  W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W, STEP_W_MEASURED, isOff, measuredLabel,
+  W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W, STEP_W_MEASURED, BATH_WALL, BATH_WALL_MEASURED, isOff, measuredLabel,
   WALL_HEIGHT, WALL_THICK,
   ROOM_POLYGON, WALL_SEGMENTS,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
@@ -39,7 +39,7 @@ const OPENINGS = [
     sill: 0, h: ENTRANCE.height,
     glass: ENTRANCE.glass, cols: ENTRANCE.cols, transom: ENTRANCE.transom,
   },
-  // Terrace door — right wall, 0.25m below the inner step wall (STEP_Y + fromTop)
+  // Terrace door — right wall, just below the inner step wall (STEP_Y + fromTop)
   {
     wall: 'right', kind: 'door',
     p: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop],
@@ -63,8 +63,8 @@ const OPENINGS = [
   // Bathroom door — inner vertical wall (x = W_TOP), from bottom of that wall
   {
     wall: 'innerVert', kind: 'door',
-    p: [W_TOP, STEP_Y - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width],
-    q: [W_TOP, STEP_Y - BATHROOM_DOOR.fromBottom],
+    p: [W_TOP, BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR.width],
+    q: [W_TOP, BATH_WALL - BATHROOM_DOOR.fromBottom],
     sill: 0, h: BATHROOM_DOOR.height,
   },
 ]
@@ -231,7 +231,7 @@ function Opening({ op, w, cx, cy }) {
 }
 
 // ── One vertical wall, with openings projected onto it ────────────
-function Wall({ from, to, height, openings, out = [0, 0], opacity = 0.4 }) {
+function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, opacity = 0.4 }) {
   const A = from, B = to
   const dx = B[0] - A[0]
   const dy = B[1] - A[1]
@@ -245,8 +245,8 @@ function Wall({ from, to, height, openings, out = [0, 0], opacity = 0.4 }) {
   // Offset the wall OUTWARD by half its thickness so its inner face
   // sits exactly on the interior dimension line. Extend the length by
   // THICK so neighbours overlap and corners close cleanly.
-  const midX = (A[0] + B[0]) / 2 + out[0] * (THICK / 2)
-  const midY = (A[1] + B[1]) / 2 + out[1] * (THICK / 2)
+  const midX = (A[0] + B[0]) / 2 + out[0] * (thick / 2)
+  const midY = (A[1] + B[1]) / 2 + out[1] * (thick / 2)
   const [mwx, mwz] = toWorld([midX, midY])
 
   // Unit vector along the wall in plan space, for projecting openings.
@@ -255,7 +255,7 @@ function Wall({ from, to, height, openings, out = [0, 0], opacity = 0.4 }) {
   return (
     <group position={[mwx, height / 2, mwz]} rotation={[0, angle, 0]}>
       <mesh castShadow receiveShadow>
-        <boxGeometry args={[L + THICK, height, THICK]} />
+        <boxGeometry args={[L + THICK, height, thick]} />
         <meshStandardMaterial color="#ffffff" roughness={0.9} side={THREE.DoubleSide}
                               transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
       </mesh>
@@ -780,11 +780,11 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
 // Each entry: edge endpoints in plan coords + an outward offset (plan)
 // and the length label. Drawn flat on the floor so it reads from above.
 const DIMS = [
-  { p: [0, 0],        q: [0, H_LEFT],        off: [-0.55, 0],  label: '8.10' },
+  { p: [0, 0],        q: [0, H_LEFT],        off: [-0.55, 0],  label: H_LEFT.toFixed(2) },
   { p: [0, H_LEFT],   q: [W_BOTTOM, H_LEFT], off: [0, 0.55],   label: W_BOTTOM.toFixed(2) },
   { p: [0, 0],        q: [W_TOP, 0],         off: [0, -0.55],  label: '3.30' },
-  { p: [W_BOTTOM, STEP_Y], q: [W_BOTTOM, H_LEFT], off: [0.55, 0], label: '5.00' },
-  { p: [W_TOP, 0],    q: [W_TOP, STEP_Y],    off: [0.45, 0],   label: '3.10' },
+  { p: [W_BOTTOM, STEP_Y], q: [W_BOTTOM, H_LEFT], off: [0.55, 0], label: H_RIGHT.toFixed(2) },
+  { p: [W_TOP, 0],    q: [W_TOP, BATH_WALL], off: [0.45, 0],   label: measuredLabel(BATH_WALL_MEASURED, BATH_WALL), bad: isOff(BATH_WALL_MEASURED, BATH_WALL) },
   { p: [W_TOP, STEP_Y], q: [W_BOTTOM, STEP_Y], off: [0, -0.45], label: measuredLabel(STEP_W_MEASURED, STEP_W), bad: isOff(STEP_W_MEASURED, STEP_W) },
 ]
 
@@ -939,8 +939,8 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
 // Light switch placement (plan coords: x, mount height, y) — a two-gang
 // plate on the front wall, between the main entrance and the fridge.
-const SWITCH_DINING  = [5.50, 1.20, 8.08]   // left gang → dining pendant
-const SWITCH_KITCHEN = [5.62, 1.20, 8.08]   // right gang → kitchen spots
+const SWITCH_DINING  = [5.50, 1.20, H_LEFT - 0.02]   // left gang → dining pendant
+const SWITCH_KITCHEN = [5.62, 1.20, H_LEFT - 0.02]   // right gang → kitchen spots
 
 // ── First-person walk-through ─────────────────────────────────────
 // Desktop: mouse-look (pointer lock) + W/S walk, A/D turn.
@@ -1126,7 +1126,7 @@ export default function Cabin3D() {
           {/* remaining vertical walls (not under the slope) stay full height */}
           {WALL_SEGMENTS.filter(s => s.id !== 'top' && s.id !== 'bottom').map(seg => (
             <Wall key={seg.id} from={seg.from} to={seg.to} height={WALL_HEIGHT}
-                  out={seg.out} opacity={wallOpacity}
+                  out={seg.out} thick={seg.thick} opacity={wallOpacity}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
           <Studs />

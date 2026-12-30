@@ -4,15 +4,16 @@
 
 // ── Wall dimensions ───────────────────────────────────────────────
 export const W_TOP    = 3.30   // top (back) wall
-export const H_LEFT   = 8.10   // left wall (A-frame side, slopes down to floor in 3D)
+export const H_LEFT   = 8.08   // left wall — re-measured (A-frame side, slopes down to floor in 3D)
 export const W_BOTTOM = 6.72   // bottom (front) wall — re-measured
-export const H_RIGHT  = 5.00   // right outer wall
-export const STEP_Y   = H_LEFT - H_RIGHT   // 3.10m — inner step vertical
+export const H_RIGHT  = 4.92   // right outer wall — re-measured: 0.10 + 0.96 + 1.33 + 1.20 + 1.33
+export const STEP_Y   = H_LEFT - H_RIGHT   // 3.16m — inner step vertical (derived)
 export const STEP_W   = W_BOTTOM - W_TOP   // 3.42m — inner step horizontal (derived)
 
-// Tape-measured values checked against the total (W_BOTTOM). The model uses
+// Tape-measured values checked against the totals (W_BOTTOM, H_LEFT). The model uses
 // the derived length; the views flag any difference in red.
 export const STEP_W_MEASURED         = 3.42  // confirmed; 3.30 + 3.42 = 6.72
+export const BATH_WALL_MEASURED      = 3.12  // re-measured; 3.12 + 0.04 + 4.92 = 8.08
 export const ENTRANCE_RIGHT_MEASURED = 1.37  // confirmed; 1.41 + 3.94 + 1.37 = 6.72
 // Dimension label: plain when measured = modelled, "measured ≠ needed" otherwise.
 export const isOff = (measured, actual) => Math.abs(measured - actual) > 0.005
@@ -39,6 +40,12 @@ export const ROOM_POLYGON = [
 // the usable inside distances. Walls are built OUTWARD from this line.
 export const WALL_THICK = 0.20
 
+// The inner step wall is 4cm thicker, on its living-room side. STEP_Y is its
+// living-room face; the bathroom wall is measured up to the line 4cm behind it.
+export const STEP_WALL_EXTRA = 0.04
+export const STEP_WALL_THICK = WALL_THICK + STEP_WALL_EXTRA   // 0.24m
+export const BATH_WALL       = STEP_Y - STEP_WALL_EXTRA       // 3.12m
+
 // Point-in-polygon (used to orient outward wall normals)
 function _pip(x, y, poly) {
   let c = false
@@ -51,13 +58,13 @@ function _pip(x, y, poly) {
 }
 
 // ── Wall segments (used by the 3D view to build vertical walls) ──
-// The LEFT wall (8.10m) is intentionally omitted — it's the A-frame
+// The LEFT wall (8.08m) is intentionally omitted — it's the A-frame
 // slope meeting the floor, not a vertical wall.
 // Each segment gets a unit OUTWARD normal `out` (plan coords).
 export const WALL_SEGMENTS = [
   { id: 'top',         from: [0,        0      ], to: [W_TOP,    0      ] },
   { id: 'innerVert',   from: [W_TOP,    0      ], to: [W_TOP,    STEP_Y ] },
-  { id: 'innerHoriz',  from: [W_TOP,    STEP_Y ], to: [W_BOTTOM, STEP_Y ] },
+  { id: 'innerHoriz',  from: [W_TOP,    STEP_Y ], to: [W_BOTTOM, STEP_Y ], thick: STEP_WALL_THICK },
   { id: 'right',       from: [W_BOTTOM, STEP_Y ], to: [W_BOTTOM, H_LEFT ] },
   { id: 'bottom',      from: [W_BOTTOM, H_LEFT ], to: [0,        H_LEFT ] },
 ].map(seg => {
@@ -83,27 +90,27 @@ export const ENTRANCE = {
 }
 
 // ── Terrace door (right wall) ─────────────────────────────────────
-// 0.25m below the inner step wall (STEP_Y), 0.80m wide.
+// 0.10m below the inner step wall (STEP_Y), 0.96m wide.
 export const TERRACE_DOOR = {
   wall: 'right',
-  fromTop: 0.25,       // gap below the inner step wall (STEP_Y)
-  width:   0.80,
+  fromTop: 0.10,       // gap below the inner step wall (STEP_Y)
+  width:   0.96,
   height:  2.10,
 }
 
-// ── Bathroom door (inner 3.10m wall) ──────────────────────────────
+// ── Bathroom door (inner step wall) ──────────────────────────────
 export const BATHROOM_DOOR = {
   wall: 'innerVert',
-  fromBottom: 0.80,
-  width:      0.80,
+  fromBottom: 0.44,    // from the end of the bathroom wall (BATH_WALL)
+  width:      0.85,
   height:     2.10,
   swing:      'right',
 }
 
-// ── Window on right wall (1.30m from bottom, 1.20m tall) ──────────
+// ── Window on right wall (1.33m from bottom, 1.20m tall) ──────────
 export const RIGHT_WINDOW = {
   wall:       'right',
-  fromBottom: 1.30,
+  fromBottom: 1.33,
   width:      1.20,    // vertical span on the plan
   height:     1.20,    // physical height of the window
   sillHeight: 0.90,
@@ -143,8 +150,8 @@ export const STAIR = {
 // Derived footprint (plan coords)
 export const STAIR_X2 = W_BOTTOM - STAIR.gapFromRightWall               // 5.42 (right)
 export const STAIR_X1 = STAIR_X2 - STAIR.run                            // 2.92 (left)
-export const STAIR_Y1 = STEP_Y                                         // 3.10 (against inner wall)
-export const STAIR_Y2 = STAIR_Y1 + STAIR.width                          // 4.40 (bottom)
+export const STAIR_Y1 = STEP_Y                                         // 3.16 (against inner wall)
+export const STAIR_Y2 = STAIR_Y1 + STAIR.width                          // 4.16 (bottom)
 
 // ── Kitchen run ───────────────────────────────────────────────────
 // A single 3.20m straight run along the RIGHT wall, starting at the
@@ -167,14 +174,14 @@ export const KITCHEN_RUN = KITCHEN.units.reduce((s, u) => s + u.w, 0)  // 3.20m
 
 // ── Kitchen upper (wall) cabinet ──────────────────────────────────
 // 60cm wall cabinet on the right wall, just north of the window
-// (which spans y 5.60–6.80), mounted above the counter.
+// (which spans y 5.55–6.75), mounted above the counter.
 export const KITCHEN_UPPER = {
   wall:   'right',
   width:  0.60,         // along the wall (y)
   depth:  0.32,         // into the room (x)
   height: 0.70,
   bottom: 1.45,         // underside height above the floor
-  y1: 4.80, y2: 5.40,   // plan-y span (north of the window, 0.20m clear of it)
+  y1: H_LEFT - 3.30, y2: H_LEFT - 2.70,   // plan-y span (north of the window, 0.17m clear of it)
 }
 
 // ── Dining table ──────────────────────────────────────────────────
@@ -182,7 +189,7 @@ export const KITCHEN_UPPER = {
 // Two chairs on each long (E/W) side.
 export const DINING = {
   cx: 4.70, cy: H_LEFT - 2.175,  // center; y lands in the drywall bay between
-                                 // the cross joists (5.925) so the pendant clears them
+                                 // the cross joists (5.905) so the pendant clears them
   w: 0.80, d: 1.40,              // table top: 0.80 wide (x) × 1.40 long (y)
   seats: 4,
   chair: 0.45,          // chair footprint (square)
@@ -194,7 +201,7 @@ export const DINING = {
 // pedestals, with round bar stools on one long side. Occupies the same
 // spot as DINING; the dining table stays defined but unused.
 export const BAR = {
-  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant (joist-bay center, y = 5.925)
+  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant (joist-bay center, y = 5.905)
   w: 0.60,             // depth (x)
   d: 1.60,             // length (y)
   h: 1.05,             // bar height
@@ -209,7 +216,7 @@ export const BAR = {
 // 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
 // toward the TV on the A-frame wall, so the view threads between S2/S3.
 export const COUCH = {
-  cx: 2.36, cy: 5.74,   // on the TV's NE sightline (cx+cy = 8.10), ~2.3m from the screen (55" relaxed, ~30°)
+  cx: 2.36, cy: H_LEFT - 2.36,   // on the TV's NE sightline (cx+cy = H_LEFT), ~2.3m from the screen (55" relaxed, ~30°)
   w: 2.10,              // seating width (along the wall it backs onto)
   d: 0.84,              // depth (toward the facing direction)
   h: 0.85,              // height (3D)
@@ -217,10 +224,10 @@ export const COUCH = {
 }
 
 // ── Coffee table ──────────────────────────────────────────────────
-// Small rectangular table on the TV↔couch sightline (cx+cy = 8.10),
+// Small rectangular table on the TV↔couch sightline (cx+cy = H_LEFT),
 // ~0.40m in front of the couch, long axis parallel to the couch.
 export const COFFEE = {
-  cx: 1.56, cy: 6.54,   // on the sightline, ~45cm in front of the couch (reachable), ~56cm walkway to the TV
+  cx: 1.56, cy: H_LEFT - 1.56,   // on the sightline, ~45cm in front of the couch (reachable), ~56cm walkway to the TV
   w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
   d: 0.50,              // short axis (along the sightline)
   h: 0.40,              // table height
@@ -231,7 +238,7 @@ export const COFFEE = {
 // SE of the couch and a little forward, facing the TV. Placed so the
 // sightline passes south of the couch and clear of the studs.
 export const ARMCHAIR = {
-  cx: 1.10, cy: 5.24,   // back against stud S3; faces the TV (south)
+  cx: 1.10, cy: H_LEFT - 2.86,   // back against stud S3; faces the TV (south)
   w: 0.70, d: 0.72, h: 0.78,
   facing: 'south',      // back toward stud S3 (north), faces the TV
 }
@@ -240,7 +247,7 @@ export const ARMCHAIR = {
 // Angled in the SW corner facing NE toward the couch. The diagonal
 // sightline is longer (more viewing distance) and clears all studs.
 export const TV = {
-  cx: 0.85, cy: 7.25,  // centered on the SW corner's 45° diagonal, near face 1.00m from the corner
+  cx: 0.85, cy: H_LEFT - 0.85,  // centered on the SW corner's 45° diagonal, near face 1.00m from the corner
   consoleW: 1.40,      // length along the wall (sized to clear both walls at this distance)
   consoleD: 0.40,      // depth into the room
   consoleH: 0.50,

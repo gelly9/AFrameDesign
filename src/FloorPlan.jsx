@@ -2,10 +2,10 @@ import {
   W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W,
   ROOM_POLYGON,
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
-  STEP_W_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
+  STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, ARMCHAIR, BEAMS, TV,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -30,7 +30,7 @@ const TDOOR_BOT   = TDOOR_TOP + TDOOR_WIDTH
 
 // Bathroom door derived plan positions
 const BDOOR_WIDTH = BATHROOM_DOOR.width
-const BDOOR_Y2    = STEP_Y - BATHROOM_DOOR.fromBottom
+const BDOOR_Y2    = BATH_WALL - BATHROOM_DOOR.fromBottom
 const BDOOR_Y1    = BDOOR_Y2 - BDOOR_WIDTH
 
 // Right-wall window derived positions
@@ -126,7 +126,7 @@ function VDim({ xm, y1m, y2m, label, side = 'right', gap = 40, color = C.wall })
   const sign = side === 'right' ? 1 : -1
   const xL   = px(xm) + sign * gap
   const y1   = py(y1m), y2 = py(y2m), my = (y1 + y2) / 2
-  const tw   = 48
+  const tw   = Math.max(48, label.length * 7 + 8)
   return (
     <g>
       <line x1={px(xm)} y1={y1} x2={xL} y2={y1} stroke={C.helper} strokeWidth={0.8} />
@@ -296,6 +296,10 @@ export default function FloorPlan() {
             walls sit outside the interior dimensions (0.20m thick). */}
         <polygon points={roomPoints} fill="none" stroke="#1e1e1e"
                  strokeWidth={WALL_W} strokeLinejoin="miter" />
+
+        {/* Inner step wall is thicker than the rest — fill its full band */}
+        <rect x={px(W_TOP)} y={py(STEP_Y - STEP_WALL_THICK)} fill="#1e1e1e"
+              width={(STEP_W + WALL_THICK) * SCALE} height={STEP_WALL_THICK * SCALE} />
 
         {/* Opening gaps — erase the wall fully at each opening (before floor) */}
         <g stroke="#fff" strokeWidth={WALL_W}>
@@ -539,12 +543,17 @@ export default function FloorPlan() {
 
         {/* ── Wall dimensions (gray) ── */}
         <HDim x1m={0} x2m={W_TOP}    ym={0}      label="3.30 m" above gap={48} />
-        <VDim xm={0}  y1m={0} y2m={H_LEFT}       label="8.10 m" side="left"  gap={70} />
-        <VDim xm={W_TOP} y1m={0} y2m={STEP_Y}    label="3.10 m" side="right" gap={46} />
+        <VDim xm={0}  y1m={0} y2m={H_LEFT}       label={`${H_LEFT.toFixed(2)} m`} side="left"  gap={70} />
+        <VDim xm={W_TOP} y1m={0} y2m={BATH_WALL} label={`${measuredLabel(BATH_WALL_MEASURED, BATH_WALL)} m`} side="right" gap={46}
+              color={isOff(BATH_WALL_MEASURED, BATH_WALL) ? C.bad : C.wall} />
         <HDim x1m={W_TOP} x2m={W_BOTTOM} ym={STEP_Y} label={`${measuredLabel(STEP_W_MEASURED, STEP_W)} m`} above gap={76}
               color={isOff(STEP_W_MEASURED, STEP_W) ? C.bad : C.wall} />
         <HDim x1m={0} x2m={W_BOTTOM}             ym={H_LEFT} label={`${W_BOTTOM.toFixed(2)} m`} above={false} gap={120} />
-        <VDim xm={W_BOTTOM} y1m={STEP_Y} y2m={H_LEFT}    label="5.00 m" side="right" gap={155} />
+        <VDim xm={W_BOTTOM} y1m={STEP_Y} y2m={H_LEFT}    label={`${H_RIGHT.toFixed(2)} m`} side="right" gap={155} />
+
+        {/* Step wall thickness, written on the wall itself */}
+        <text x={px(W_TOP + STEP_W * 0.62)} y={py(STEP_Y - STEP_WALL_THICK / 2) + 4} textAnchor="middle"
+              fontSize={11} fill="#fff" fontFamily={FONT}>{STEP_WALL_THICK.toFixed(2)} m</text>
 
         {/* ── Opening dimensions (blue) ── */}
         {/* Top wall window */}
@@ -556,15 +565,15 @@ export default function FloorPlan() {
         <HDim x1m={ENT_LEFT + ENT_WIDTH} x2m={W_BOTTOM} ym={H_LEFT} label={`${measuredLabel(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT)} m`} above={false} gap={62}
               color={isOff(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT) ? C.bad : C.opening} />
         {/* Bathroom door dims */}
-        <VDim xm={W_TOP} y1m={BDOOR_Y1} y2m={BDOOR_Y2} label="0.80 m" side="right" gap={92} color={C.opening} />
-        <VDim xm={W_TOP} y1m={BDOOR_Y2} y2m={STEP_Y}   label="0.80 m" side="right" gap={92} color={C.opening} />
+        <VDim xm={W_TOP} y1m={BDOOR_Y1} y2m={BDOOR_Y2} label={`${BDOOR_WIDTH.toFixed(2)} m`} side="right" gap={92} color={C.opening} />
+        <VDim xm={W_TOP} y1m={BDOOR_Y2} y2m={BATH_WALL}   label={`${BATHROOM_DOOR.fromBottom.toFixed(2)} m`} side="right" gap={92} color={C.opening} />
 
         {/* Right wall: door + gap + window + bottom */}
         <VDim xm={W_BOTTOM} y1m={STEP_Y}     y2m={TDOOR_TOP} label={`${TERRACE_DOOR.fromTop.toFixed(2)} m`} side="right" gap={62} color={C.opening} />
         <VDim xm={W_BOTTOM} y1m={TDOOR_TOP}  y2m={TDOOR_BOT} label={`${TDOOR_WIDTH.toFixed(2)} m`}         side="right" gap={62} color={C.opening} />
         <VDim xm={W_BOTTOM} y1m={TDOOR_BOT}  y2m={STEP_Y + WIN_FROM_TOP} label={`${(STEP_Y + WIN_FROM_TOP - TDOOR_BOT).toFixed(2)} m`} side="right" gap={62} color={C.opening} />
-        <VDim xm={W_BOTTOM} y1m={STEP_Y + WIN_FROM_TOP} y2m={STEP_Y + WIN_FROM_TOP + WIN_HEIGHT}  label="1.20 m" side="right" gap={62} color={C.opening} />
-        <VDim xm={W_BOTTOM} y1m={STEP_Y + WIN_FROM_TOP + WIN_HEIGHT} y2m={H_LEFT}                  label="1.30 m" side="right" gap={62} color={C.opening} />
+        <VDim xm={W_BOTTOM} y1m={STEP_Y + WIN_FROM_TOP} y2m={STEP_Y + WIN_FROM_TOP + WIN_HEIGHT}  label={`${WIN_HEIGHT.toFixed(2)} m`} side="right" gap={62} color={C.opening} />
+        <VDim xm={W_BOTTOM} y1m={STEP_Y + WIN_FROM_TOP + WIN_HEIGHT} y2m={H_LEFT}                  label={`${WIN_FROM_BOT.toFixed(2)} m`} side="right" gap={62} color={C.opening} />
 
         {/* Footer */}
         <line x1={40} y1={svgH - 34} x2={svgW - 40} y2={svgH - 34} stroke="#e5e0d8" strokeWidth={1} />
