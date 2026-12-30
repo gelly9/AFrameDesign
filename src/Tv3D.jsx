@@ -12,11 +12,10 @@ const ROT_Y = {
 }
 
 // Standalone — render inside Cabin3D's centered group (plan coords = world).
-// Drawn canonically facing SOUTH (+z): console with the screen on the north
-// (-z) side; positioned at (cx, cy) and rotated to face `facing`.
+// Drawn canonically facing SOUTH (+z): console with the screen on top,
+// shifted by panelZ (+z) and panelShift (-x); positioned at (cx, cy) and rotated to face `facing`.
 export default function Tv3D() {
-  const { cx, cy, consoleW, consoleD, consoleH, panelW, panelH, panelSill, facing } = TV
-  const panelZ = -consoleD / 2 + 0.03
+  const { cx, cy, consoleW, consoleD, consoleH, panelW, panelH, panelSill, panelZ, panelShift, facing } = TV
   return (
     <group position={[cx, 0, cy]} rotation={[0, ROT_Y[facing] ?? 0, 0]}>
       {/* media console */}
@@ -25,12 +24,12 @@ export default function Tv3D() {
         <meshStandardMaterial color={WOOD} roughness={0.8} />
       </mesh>
       {/* TV frame */}
-      <mesh position={[0, panelSill + panelH / 2, panelZ]} castShadow>
+      <mesh position={[-panelShift, panelSill + panelH / 2, panelZ]} castShadow>
         <boxGeometry args={[panelW + 0.04, panelH + 0.04, 0.05]} />
         <meshStandardMaterial color={FRAME} roughness={0.5} />
       </mesh>
       {/* screen (faces +z in canonical) */}
-      <mesh position={[0, panelSill + panelH / 2, panelZ + 0.03]}>
+      <mesh position={[-panelShift, panelSill + panelH / 2, panelZ + 0.03]}>
         <boxGeometry args={[panelW, panelH, 0.02]} />
         <meshStandardMaterial color={SCREEN} roughness={0.15} metalness={0.3} />
       </mesh>

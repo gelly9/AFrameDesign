@@ -18,7 +18,7 @@ import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, KITCHEN_RUN } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -156,7 +156,7 @@ const THICK = WALL_THICK   // 0.20m, built outward from the interior line
 
 // Shared structural timber color — studs, tie beams and all joists.
 // Change this one value to recolor the whole timber frame.
-const TIMBER = '#9e876a'
+const TIMBER = '#b5793f'   // honey-stained pine, matched to a site photo
 
 // ── A single door/window, optionally glass with mullions + transom ──
 function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
@@ -312,8 +312,8 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
   )
 }
 
-// ── A-frame roof: LEFT slope only, 64°, eave at floor level ────────
-const ROOF_PITCH    = 64 * Math.PI / 180
+// ── A-frame roof: LEFT slope only, eave at floor level ────────
+const ROOF_PITCH    = ROOF_PITCH_DEG * Math.PI / 180
 const ROOF_OVERHANG = 0.40   // eave begins 40cm outside the wall line
 
 function RoofPlane({ ax, ah, bx, bh, lenZ, zMid }) {
@@ -348,6 +348,43 @@ function roofHeightAt(x) {
   const footX = -ROOF_OVERHANG
   if (x < footX || x > W_TOP) return Infinity
   return (x - footX) * Math.tan(ROOF_PITCH)
+}
+
+// Vertical drywall along the left edge of the floor (its face is the x = 0
+// dimension line), standing on the floor at the foot of the roof slope.
+function KneeWall({ opacity }) {
+  const thick = 0.025
+  const h = KNEE_WALL_HEIGHT
+  return (
+    <mesh position={[-thick / 2, h / 2, H_LEFT / 2]} receiveShadow>
+      <boxGeometry args={[thick, h, H_LEFT]} />
+      <meshStandardMaterial color="#e9e7e1" roughness={0.95}
+                            transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
+    </mesh>
+  )
+}
+
+// Height of the sloped drywall's room face above plan x: it starts on top of
+// the vertical strip and rises at the roof pitch.
+function liningHeightAt(x) {
+  return KNEE_WALL_HEIGHT + x * Math.tan(ROOF_PITCH)
+}
+
+// Sloped drywall from the top of the vertical strip up to the tie beam B1.
+function SlopeLining({ opacity }) {
+  const x2 = BEAMS.find(b => b.id === 'B1').x - STUD_SIZE / 2   // beam's outer face
+  const h1 = liningHeightAt(0), h2 = liningHeightAt(x2)
+  const thick = 0.025
+  const len = Math.hypot(x2, h2 - h1)
+  // shift half a thickness outward so the ROOM face lies on the line
+  const ox = -Math.sin(ROOF_PITCH) * thick / 2, oy = Math.cos(ROOF_PITCH) * thick / 2
+  return (
+    <mesh position={[x2 / 2 + ox, (h1 + h2) / 2 + oy, H_LEFT / 2]} rotation={[0, 0, ROOF_PITCH]} receiveShadow>
+      <boxGeometry args={[len, thick, H_LEFT]} />
+      <meshStandardMaterial color="#e9e7e1" roughness={0.95}
+                            transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
+    </mesh>
+  )
 }
 
 // A wall running along x at plan-y = wy, with its TOP clipped to the
@@ -497,49 +534,20 @@ function Person({ at }) {
   )
 }
 
-// A stud with carved detail: vertical fluting on all four faces plus a
-// few decorative collar bands.
-function CarvedStud({ x, z }) {
-  const H = STUD_HEIGHT, S = STUD_SIZE, half = S / 2
-  const ps = [-0.045, 0, 0.045]      // three flutes per face
-  const ribH = H * 0.86
-  const ribs = []
-  for (const sgn of [1, -1]) {
-    for (const p of ps) {
-      ribs.push(
-        <mesh key={`x${sgn}_${p}`} position={[x + sgn * half, H / 2, z + p]} castShadow>
-          <boxGeometry args={[0.006, ribH, 0.012]} />
-          <meshStandardMaterial color="#b09a7c" roughness={0.8} />
-        </mesh>,
-        <mesh key={`z${sgn}_${p}`} position={[x + p, H / 2, z + sgn * half]} castShadow>
-          <boxGeometry args={[0.012, ribH, 0.006]} />
-          <meshStandardMaterial color="#b09a7c" roughness={0.8} />
-        </mesh>
-      )
-    }
-  }
-  const bands = [0.16, H / 2, H - 0.16].map((by, i) => (
-    <mesh key={`b${i}`} position={[x, by, z]} castShadow>
-      <boxGeometry args={[S + 0.016, 0.045, S + 0.016]} />
-      <meshStandardMaterial color="#71604c" roughness={0.85} />
-    </mesh>
-  ))
+// Plain square timber post, floor to the underside of the tie beam.
+function Stud({ x, z }) {
   return (
-    <group>
-      <mesh position={[x, H / 2, z]} castShadow receiveShadow>
-        <boxGeometry args={[S, H, S]} />
-        <meshStandardMaterial color={TIMBER} roughness={0.85} />
-      </mesh>
-      {ribs}
-      {bands}
-    </group>
+    <mesh position={[x, STUD_HEIGHT / 2, z]} castShadow receiveShadow>
+      <boxGeometry args={[STUD_SIZE, STUD_HEIGHT, STUD_SIZE]} />
+      <meshStandardMaterial color={TIMBER} roughness={0.85} />
+    </mesh>
   )
 }
 
 function Studs() {
   return STUDS.map(s => {
     const [wx, wz] = toWorld([s.cx, s.cy])
-    return <CarvedStud key={s.id} x={wx} z={wz} />
+    return <Stud key={s.id} x={wx} z={wz} />
   })
 }
 
@@ -742,8 +750,8 @@ function KitchenSpots({ on, showFixtures }) {
   // flush with the soffit (gipszkarton) underside, not hanging below it
   const joistBottom = JOIST_BOTTOM
   const h = joistBottom + 0.008
-  const x = 5.95                                   // over the counter, 30cm toward the joists
-  const ys = [0, 1, 2, 3].map(i => H_LEFT - (i + 0.5) * (KITCHEN_RUN / 4))
+  const x = W_BOTTOM - KITCHEN_SPOTS.fromRightWall
+  const ys = KITCHEN_SPOTS.fromFront.map(d => H_LEFT - d)
   return (
     <group>
       {ys.map((z, i) => <CeilingSpot key={i} x={x} z={z} h={h} on={on} showFixtures={showFixtures} />)}
@@ -977,6 +985,7 @@ function groundHeight(x, y) {
 // staircase is intentionally walkable, so its footprint is skipped.
 function walkClear(x, y) {
   if (!insideRoomClear(x, y)) return false
+  if (liningHeightAt(x) < 1.75) return false          // eye height 1.65 under the slope
   for (const [x1, y1, x2, y2] of blockedRects()) {
     if (x1 === STAIR_X1 && y1 === STAIR_Y1 && x2 === STAIR_X2 && y2 === STAIR_Y2) continue
     const nx = Math.max(x1, Math.min(x, x2))
@@ -1127,7 +1136,7 @@ function HoldButton({ code, inputRef, label }) {
 }
 
 export default function Cabin3D() {
-  const [showDims, setShowDims] = useState(true)
+  const [showDims, setShowDims] = useState(false)
   const [showRoof, setShowRoof] = useState(false)
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
@@ -1156,7 +1165,7 @@ export default function Cabin3D() {
     if (walk) return                       // in walk mode a click locks the pointer
     const planX = point.x + cx
     const planY = point.z + cy
-    if (insideRoom(planX, planY) && !hitsItem(planX, planY)) setPersonAt([planX, planY])
+    if (insideRoom(planX, planY) && liningHeightAt(planX) >= 1.80 && !hitsItem(planX, planY)) setPersonAt([planX, planY])
   }
 
   return (
@@ -1173,6 +1182,8 @@ export default function Cabin3D() {
           {/* top & bottom walls: tops clipped to the roof slope */}
           <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={wallOpacity} op={TOP_WINDOW_OP} />
           <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={wallOpacity} op={ENTRANCE_OP} />
+          <KneeWall opacity={wallOpacity} />
+          {showRoof && <SlopeLining opacity={wallOpacity} />}
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
           <RecessedOpening op={ENTRANCE_OP} outward={1} />
           {/* remaining vertical walls (not under the slope) stay full height */}

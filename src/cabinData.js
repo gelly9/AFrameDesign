@@ -182,6 +182,18 @@ export const KITCHEN = {
 }
 export const KITCHEN_RUN = KITCHEN.units.reduce((s, u) => s + u.w, 0)  // 3.20m
 
+// ── Vertical drywall strip at the foot of the roof slope (left edge) ──
+// Roof / sloped drywall pitch: ESTIMATE from two site photos (58–61°) — not measured
+export const ROOF_PITCH_DEG = 60
+export const KNEE_WALL_HEIGHT = 0.25   // ESTIMATE from a site photo (≈26cm, ±3cm) — not measured
+
+// ── Kitchen ceiling spots (as installed) ──────────────────────────
+// Centers: distance from the right wall, and from the front (entrance) wall.
+export const KITCHEN_SPOTS = {
+  fromRightWall: 0.50,                   // over the counter, 10cm inside its front edge
+  fromFront: [0.95, 1.63, 2.32, 3.00],
+}
+
 // ── Kitchen upper (wall) cabinet ──────────────────────────────────
 // 60cm wall cabinet on the right wall, just north of the window
 // (which spans y 5.55–6.75), mounted above the counter.
@@ -226,7 +238,7 @@ export const BAR = {
 // 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
 // toward the TV on the A-frame wall, so the view threads between S2/S3.
 export const COUCH = {
-  cx: 2.36, cy: H_LEFT - 2.36,   // on the TV's NE sightline (cx+cy = H_LEFT), ~2.3m from the screen (55" relaxed, ~30°)
+  cx: 2.39, cy: H_LEFT - 2.21,   // on the TV's NE sightline (straight ahead of the console), ~1.95m from the screen
   w: 2.10,              // seating width (along the wall it backs onto)
   d: 0.84,              // depth (toward the facing direction)
   h: 0.85,              // height (3D)
@@ -234,10 +246,10 @@ export const COUCH = {
 }
 
 // ── Coffee table ──────────────────────────────────────────────────
-// Small rectangular table on the TV↔couch sightline (cx+cy = H_LEFT),
+// Small rectangular table on the TV↔couch sightline,
 // ~0.40m in front of the couch, long axis parallel to the couch.
 export const COFFEE = {
-  cx: 1.56, cy: H_LEFT - 1.56,   // on the sightline, ~45cm in front of the couch (reachable), ~56cm walkway to the TV
+  cx: 1.59, cy: H_LEFT - 1.41,   // on the sightline, ~46cm in front of the couch, ~48cm from the TV unit
   w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
   d: 0.50,              // short axis (along the sightline)
   h: 0.40,              // table height
@@ -257,11 +269,15 @@ export const ARMCHAIR = {
 // Angled in the SW corner facing NE toward the couch. The diagonal
 // sightline is longer (more viewing distance) and clears all studs.
 export const TV = {
-  cx: 0.85, cy: H_LEFT - 0.85,  // centered on the SW corner's 45° diagonal, near face 1.00m from the corner
+  cx: 0.93, cy: H_LEFT - 0.75,  // at 45° in the SW corner: x limited by the sloped drywall, y by the front wall
   consoleW: 1.40,      // length along the wall (sized to clear both walls at this distance)
   consoleD: 0.40,      // depth into the room
   consoleH: 0.50,
-  panelW: 1.22, panelH: 0.69, panelSill: 0.55,  // ~55" 16:9; corner-side top clears the 64° roof slope with ~15cm to spare
+  panelW: 1.11, panelH: 0.62, panelSill: 0.55,  // 50" 16:9
+  // Screen position on the console: off the back and to the viewer's left,
+  // away from the slope, so the console can sit deeper in the corner.
+  panelZ:     0.10,    // from the console's center line toward the room
+  panelShift: 0.07,    // toward the viewer's left (the entrance)
   facing: 'northeast', // screen faces the couch along the diagonal
 }
 

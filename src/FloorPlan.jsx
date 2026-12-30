@@ -405,12 +405,10 @@ export default function FloorPlan() {
         {(() => {
           const brown = C.stud
           const cornerX = 0, cornerY = H_LEFT
-          const dx = TV.cx - cornerX, dy = TV.cy - cornerY
-          const len = Math.hypot(dx, dy)
-          const ux = dx / len, uy = dy / len
-          // pull back half the console depth toward the corner to reach the near face
-          const nx = TV.cx - ux * (TV.consoleD / 2)
-          const ny = TV.cy - uy * (TV.consoleD / 2)
+          // straight out of the corner at 45° to the plane of the console's back
+          const reach = ((TV.cx - cornerX) + (cornerY - TV.cy)) * Math.SQRT1_2 - TV.consoleD / 2
+          const nx = cornerX + reach * Math.SQRT1_2
+          const ny = cornerY - reach * Math.SQRT1_2
           const gap = Math.hypot(nx - cornerX, ny - cornerY).toFixed(2)
           const mx = (px(cornerX) + px(nx)) / 2
           const my = (py(cornerY) + py(ny)) / 2
@@ -427,9 +425,7 @@ export default function FloorPlan() {
         {/* TV stand width (along the console's front face, at 45°) */}
         {(() => {
           const brown = C.stud
-          const dcx = TV.cx - 0, dcy = TV.cy - H_LEFT
-          const dl = Math.hypot(dcx, dcy)
-          const rux = dcx / dl, ruy = dcy / dl    // corner→center: room-facing (depth) direction
+          const rux = Math.SQRT1_2, ruy = -Math.SQRT1_2   // room-facing (depth) direction, NE
           const lux = -ruy, luy = rux             // console length axis (perpendicular)
           const halfW = TV.consoleW / 2, halfD = TV.consoleD / 2
           const off = 0.22                        // dim line offset off the front face
@@ -456,7 +452,7 @@ export default function FloorPlan() {
         {(() => {
           const blue = C.opening
           const k = Math.SQRT1_2                       // cos/sin 45°
-          const off = TV.consoleD / 2 - 0.03           // screen inset from console center toward the corner
+          const off = -TV.panelZ                       // screen plane, from console center toward the corner
           const sx = TV.cx - off * k, sy = TV.cy + off * k   // screen center (plan)
           const dist = Math.hypot(COUCH.cx - sx, COUCH.cy - sy).toFixed(2)
           const mx = (px(sx) + px(COUCH.cx)) / 2, my = (py(sy) + py(COUCH.cy)) / 2
