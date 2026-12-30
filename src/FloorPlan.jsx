@@ -401,49 +401,21 @@ export default function FloorPlan() {
         <CoffeeTable px={px} py={py} scale={SCALE} />
         <Tv px={px} py={py} scale={SCALE} />
         <Pendant px={px} py={py} scale={SCALE} />
-        {/* Distance from the SW corner to the TV console's near face (along the 45° diagonal) */}
+        {/* TV cabinet: front width (at 45°) and its reach along the front wall */}
         {(() => {
           const brown = C.stud
-          const cornerX = 0, cornerY = H_LEFT
-          // straight out of the corner at 45° to the plane of the console's back
-          const reach = ((TV.cx - cornerX) + (cornerY - TV.cy)) * Math.SQRT1_2 - TV.consoleD / 2
-          const nx = cornerX + reach * Math.SQRT1_2
-          const ny = cornerY - reach * Math.SQRT1_2
-          const gap = Math.hypot(nx - cornerX, ny - cornerY).toFixed(2)
-          const mx = (px(cornerX) + px(nx)) / 2
-          const my = (py(cornerY) + py(ny)) / 2
+          const [a, b] = [TV.footprint[2], TV.footprint[3]]   // front face ends
+          const k = Math.SQRT1_2, off = 0.14                  // dim line offset, toward the room (NE)
+          const [ax, ay, bx, by] = [a[0] + off * k, a[1] - off * k, b[0] + off * k, b[1] - off * k]
           return (
             <g>
-              <line x1={px(cornerX)} y1={py(cornerY)} x2={px(nx)} y2={py(ny)}
-                    stroke={brown} strokeWidth={1.2}
+              <line x1={px(a[0])} y1={py(a[1])} x2={px(ax)} y2={py(ay)} stroke={C.helper} strokeWidth={0.8} />
+              <line x1={px(b[0])} y1={py(b[1])} x2={px(bx)} y2={py(by)} stroke={C.helper} strokeWidth={0.8} />
+              <line x1={px(ax)} y1={py(ay)} x2={px(bx)} y2={py(by)} stroke={brown} strokeWidth={1.2}
                     markerStart="url(#arrowEnd-r)" markerEnd="url(#arrow-r)" />
-              <text x={mx + 12} y={my} fill={brown} fontSize={15} fontWeight="600"
-                    fontFamily="'Helvetica Neue',Arial,sans-serif">{gap} m</text>
-            </g>
-          )
-        })()}
-        {/* TV stand width (along the console's front face, at 45°) */}
-        {(() => {
-          const brown = C.stud
-          const rux = Math.SQRT1_2, ruy = -Math.SQRT1_2   // room-facing (depth) direction, NE
-          const lux = -ruy, luy = rux             // console length axis (perpendicular)
-          const halfW = TV.consoleW / 2, halfD = TV.consoleD / 2
-          const off = 0.22                        // dim line offset off the front face
-          const fx = TV.cx + rux * halfD, fy = TV.cy + ruy * halfD   // front face center
-          const a1x = fx + lux * halfW, a1y = fy + luy * halfW       // face ends
-          const a2x = fx - lux * halfW, a2y = fy - luy * halfW
-          const e1x = a1x + rux * off, e1y = a1y + ruy * off         // dim line ends
-          const e2x = a2x + rux * off, e2y = a2y + ruy * off
-          const mx = (px(e1x) + px(e2x)) / 2, my = (py(e1y) + py(e2y)) / 2
-          return (
-            <g>
-              <line x1={px(a1x)} y1={py(a1y)} x2={px(e1x)} y2={py(e1y)} stroke={C.helper} strokeWidth={0.8} />
-              <line x1={px(a2x)} y1={py(a2y)} x2={px(e2x)} y2={py(e2y)} stroke={C.helper} strokeWidth={0.8} />
-              <line x1={px(e1x)} y1={py(e1y)} x2={px(e2x)} y2={py(e2y)} stroke={brown} strokeWidth={1.2}
-                    markerStart="url(#arrowEnd-r)" markerEnd="url(#arrow-r)" />
-              <text x={mx + rux * 16} y={my + ruy * 16} fill={brown} fontSize={15} fontWeight="600"
-                    textAnchor="middle" fontFamily="'Helvetica Neue',Arial,sans-serif">
-                {TV.consoleW.toFixed(2)} m
+              <text x={px(ax) + 5} y={py(ay) + 10} fill={brown} fontSize={15} fontWeight="600"
+                    fontFamily="'Helvetica Neue',Arial,sans-serif">
+                {Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(2)} m
               </text>
             </g>
           )
@@ -451,9 +423,7 @@ export default function FloorPlan() {
         {/* TV → couch viewing distance (along the NE sightline) */}
         {(() => {
           const blue = C.opening
-          const k = Math.SQRT1_2                       // cos/sin 45°
-          const off = -TV.panelZ                       // screen plane, from console center toward the corner
-          const sx = TV.cx - off * k, sy = TV.cy + off * k   // screen center (plan)
+          const sx = TV.cx, sy = TV.cy                 // screen center (plan)
           const dist = Math.hypot(COUCH.cx - sx, COUCH.cy - sy).toFixed(2)
           const mx = (px(sx) + px(COUCH.cx)) / 2, my = (py(sy) + py(COUCH.cy)) / 2
           return (

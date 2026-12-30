@@ -117,7 +117,8 @@ function blockedRects() {
   }
   rects.push(foot(COUCH.cx, COUCH.cy, COUCH.w, COUCH.d, COUCH.facing))
   rects.push(foot(COFFEE.cx, COFFEE.cy, COFFEE.w, COFFEE.d, COFFEE.facing))
-  rects.push(foot(TV.cx, TV.cy, TV.consoleW, TV.consoleD, TV.facing))
+  const tvX = TV.footprint.map(p => p[0]), tvY = TV.footprint.map(p => p[1])
+  rects.push([Math.min(...tvX), Math.min(...tvY), Math.max(...tvX), Math.max(...tvY)])
   return rects
 }
 

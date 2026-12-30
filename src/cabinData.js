@@ -238,7 +238,7 @@ export const BAR = {
 // 210 × 84 cm (0.85m tall). Sits between the studs (in y) facing WEST
 // toward the TV on the A-frame wall, so the view threads between S2/S3.
 export const COUCH = {
-  cx: 2.39, cy: H_LEFT - 2.21,   // on the TV's NE sightline (straight ahead of the console), ~1.95m from the screen
+  cx: 2.38, cy: H_LEFT - 1.91,   // on the TV's NE sightline, ~2.00m from the screen
   w: 2.10,              // seating width (along the wall it backs onto)
   d: 0.84,              // depth (toward the facing direction)
   h: 0.85,              // height (3D)
@@ -247,9 +247,9 @@ export const COUCH = {
 
 // ── Coffee table ──────────────────────────────────────────────────
 // Small rectangular table on the TV↔couch sightline,
-// ~0.40m in front of the couch, long axis parallel to the couch.
+// midway between them, long axis parallel to the couch.
 export const COFFEE = {
-  cx: 1.59, cy: H_LEFT - 1.41,   // on the sightline, ~46cm in front of the couch, ~48cm from the TV unit
+  cx: 1.54, cy: H_LEFT - 1.07,   // on the sightline, ~51cm from both the couch and the TV cabinet
   w: 0.90,              // long axis (parallel to the couch, SE–NW at 45°)
   d: 0.50,              // short axis (along the sightline)
   h: 0.40,              // table height
@@ -265,20 +265,32 @@ export const ARMCHAIR = {
   facing: 'south',      // back toward stud S3 (north), faces the TV
 }
 
-// ── TV / media unit ───────────────────────────────────────────────
-// Angled in the SW corner facing NE toward the couch. The diagonal
-// sightline is longer (more viewing distance) and clears all studs.
+// ── TV / corner cabinet ───────────────────────────────────────────
+// Low built-in cabinet filling the SW corner under the sloped drywall, its
+// front at 45° toward the couch. Being only 0.35m high lets the screen sit
+// deep in the corner before its upper edge meets the slope.
 export const TV = {
-  cx: 0.93, cy: H_LEFT - 0.75,  // at 45° in the SW corner: x limited by the sloped drywall, y by the front wall
-  consoleW: 1.40,      // length along the wall (sized to clear both walls at this distance)
-  consoleD: 0.40,      // depth into the room
-  consoleH: 0.50,
-  panelW: 1.11, panelH: 0.62, panelSill: 0.55,  // 50" 16:9
-  // Screen position on the console: off the back and to the viewer's left,
-  // away from the slope, so the console can sit deeper in the corner.
-  panelZ:     0.10,    // from the console's center line toward the room
-  panelShift: 0.07,    // toward the viewer's left (the entrance)
-  facing: 'northeast', // screen faces the couch along the diagonal
+  cx: 0.97, cy: H_LEFT - 0.50,  // screen center: x limited by the slope, y by the front wall
+  panelW: 1.11, panelH: 0.62, panelSill: 0.43,  // 50" 16:9
+  facing: 'northeast',          // screen faces the couch along the diagonal
+  cabinetH: 0.35,
+  // Cabinet outline (plan coords). The [2]→[3] edge is the front, centered on
+  // the screen and ending short of the entrance glazing (x=1.41); small gaps
+  // are left at the knee wall and the front wall for air and cables.
+  footprint: [
+    [0.10, H_LEFT - 0.03], [1.38, H_LEFT - 0.03], [1.38, H_LEFT - 0.16],
+    [0.63, H_LEFT - 0.91], [0.10, H_LEFT - 0.91],
+  ],
+}
+
+// ── Wi-Fi router ──────────────────────────────────────────────────
+// On top of the TV cabinet, 25cm clear of the screen's back (the TV's metal
+// back shields the signal). Typical router size, not a specific model.
+export const ROUTER = {
+  cx: 0.72, cy: H_LEFT - 0.25,
+  w: 0.24, d: 0.15, h: 0.04,
+  antennaH: 0.17,
+  facing: TV.facing,
 }
 
 // ── Tie beams ─────────────────────────────────────────────────────
