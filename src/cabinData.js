@@ -460,8 +460,8 @@ export const STAIR_RAIL = {
 }
 // Slat colors to compare in 3D, the first is the default. White was rejected.
 export const SLAT_OPTIONS = [
-  { name: 'Gray',  color: '#827e77' },     // warm, so it sits with the brown floor and oak
   { name: 'Black', color: '#1e1e1e' },     // window frames, stair stringer, lamps
+  { name: 'Gray',  color: '#827e77' },     // warm, so it sits with the brown floor and oak
   { name: 'Olive', color: '#7c8559' },     // the kitchen's green
   { name: 'Oak',   color: '#c9a26a' },     // the treads
 ]
