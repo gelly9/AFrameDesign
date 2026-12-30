@@ -1,6 +1,6 @@
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import { OrbitControls, PointerLockControls, Grid, Environment, Line, Text } from '@react-three/drei'
-import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
+import { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
   W_TOP, H_LEFT, W_BOTTOM, H_RIGHT, STEP_Y, STEP_W, STEP_W_MEASURED, BATH_WALL, BATH_WALL_MEASURED, isOff, measuredLabel,
@@ -17,9 +17,10 @@ import DiningTable3D from './DiningTable3D'   // kept for later; bar is used ins
 import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
+import { floorTexture } from './floorTiles'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
+import { DINING, BAR, COUCH, ARMCHAIR, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -137,7 +138,33 @@ function hitsItem(x, y) {
 }
 
 // ── Extruded L-shape floor ────────────────────────────────────────
-function Floor({ onPick }) {
+const FloorTile = createContext(FLOOR_OPTIONS[0])
+// Matte material whose color reads true. The sunset environment map tints
+// surfaces (blue from above, pink from the sides), so its share is kept low and
+// replaced by a neutral fill (emissive). envMapIntensity only applies to a
+// material's own envMap, not to scene.environment, and that loads late, hence
+// the useFrame.
+function TrueColorMaterial({ map = null, color = '#ffffff', fill = 0.3, ...props }) {
+  const ref = useRef()
+  useFrame(({ scene }) => {
+    const m = ref.current
+    if (m && m.envMap !== scene.environment) { m.envMap = scene.environment; m.needsUpdate = true }
+  })
+  return (
+    <meshStandardMaterial ref={ref} map={map} color={color} roughness={0.85} envMapIntensity={0.12}
+                          emissive={color} emissiveMap={map} emissiveIntensity={fill} {...props} />
+  )
+}
+
+// White paint: every wall, the sloped lining and the ceiling.
+const WhitePaint = props => <TrueColorMaterial color="#ffffff" fill={0.42} roughness={0.95} {...props} />
+
+// Plain tile color, for the bits of floor carried through door openings.
+function FloorPatchMaterial() {
+  return <TrueColorMaterial color={useContext(FloorTile).color} />
+}
+
+function Floor({ onPick, tile }) {
   const geom = useMemo(() => {
     const s = new THREE.Shape()
     ROOM_POLYGON.forEach(([x, y], i) => {
@@ -151,7 +178,7 @@ function Floor({ onPick }) {
   return (
     <mesh geometry={geom} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow
           onClick={(e) => { e.stopPropagation(); onPick && onPick(e.point) }}>
-      <meshStandardMaterial color="#d6c8a8" roughness={0.9} side={THREE.DoubleSide} />
+      <TrueColorMaterial map={floorTexture(tile)} side={THREE.DoubleSide} />
     </mesh>
   )
 }
@@ -323,7 +350,7 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
   return (
     <group position={[mwx, height / 2, mwz]} rotation={[0, angle, 0]}>
       <mesh geometry={geo} castShadow receiveShadow>
-        <meshStandardMaterial color="#ffffff" roughness={0.9} side={THREE.DoubleSide}
+        <WhitePaint side={THREE.DoubleSide}
                               transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
       </mesh>
       {placed.map(({ op, w, x, y }, i) => op.recess ? (
@@ -335,7 +362,7 @@ function Wall({ from, to, height, openings, out = [0, 0], thick = THICK, ext = [
           {op.sill === 0 && (
             <mesh position={[x, -height / 2 - 0.05, -outZ * op.recess / 2]} receiveShadow>
               <boxGeometry args={[w, 0.10, thick]} />
-              <meshStandardMaterial color="#d6c8a8" roughness={0.9} />
+              <FloorPatchMaterial />
             </mesh>
           )}
         </group>
@@ -390,7 +417,7 @@ function KneeWall({ opacity }) {
   return (
     <mesh position={[-thick / 2, h / 2, H_LEFT / 2]} receiveShadow>
       <boxGeometry args={[thick, h, H_LEFT]} />
-      <meshStandardMaterial color="#e9e7e1" roughness={0.95}
+      <WhitePaint
                             transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
     </mesh>
   )
@@ -413,7 +440,7 @@ function SlopeLining({ opacity }) {
   return (
     <mesh position={[x2 / 2 + ox, (h1 + h2) / 2 + oy, H_LEFT / 2]} rotation={[0, 0, ROOF_PITCH]} receiveShadow>
       <boxGeometry args={[len, thick, H_LEFT]} />
-      <meshStandardMaterial color="#e9e7e1" roughness={0.95}
+      <WhitePaint
                             transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
     </mesh>
   )
@@ -446,7 +473,7 @@ function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4, op }) {
   const z = outward < 0 ? wy - WALL_THICK : wy   // sit outside the interior line
   return (
     <mesh geometry={geo} position={[0, 0, z]} castShadow receiveShadow>
-      <meshStandardMaterial color="#ffffff" roughness={0.9} side={THREE.DoubleSide}
+      <WhitePaint side={THREE.DoubleSide}
                             transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
     </mesh>
   )
@@ -471,7 +498,7 @@ function RecessedOpening({ op, outward }) {
       {op.sill === 0 && (
         <mesh position={[cx, -0.05, wy + outward * WALL_THICK / 2]} receiveShadow>
           <boxGeometry args={[w, 0.10, WALL_THICK]} />
-          <meshStandardMaterial color="#d6c8a8" roughness={0.9} />
+          <FloorPatchMaterial />
         </mesh>
       )}
     </group>
@@ -641,7 +668,7 @@ function DrywallCeiling() {
     panels.push(
       <mesh key={i} position={[xMid, cy, (a + b) / 2]} receiveShadow>
         <boxGeometry args={[len, thick, a - b]} />
-        <meshStandardMaterial color="#e9e7e1" roughness={0.95} />
+        <WhitePaint />
       </mesh>
     )
   }
@@ -651,7 +678,7 @@ function DrywallCeiling() {
     panels.push(
       <mesh key="stairend" position={[xMid, cy, (lastEdge + STAIR_Y2) / 2]} receiveShadow>
         <boxGeometry args={[len, thick, lastEdge - STAIR_Y2]} />
-        <meshStandardMaterial color="#e9e7e1" roughness={0.95} />
+        <WhitePaint />
       </mesh>
     )
   }
@@ -706,7 +733,7 @@ function BathroomDrywall() {
       {panels.map((p, i) => (
         <mesh key={i} position={[xMid, cy, p.c]} receiveShadow>
           <boxGeometry args={[len, thick, p.w]} />
-          <meshStandardMaterial color="#e9e7e1" roughness={0.95} />
+          <WhitePaint />
         </mesh>
       ))}
     </group>
@@ -729,7 +756,7 @@ function StairLinkDrywall() {
   const panel = (x1, x2, y1, y2, cy, key) => (
     <mesh key={key} position={[(x1 + x2) / 2, cy, (y1 + y2) / 2]} receiveShadow>
       <boxGeometry args={[x2 - x1, thick, y2 - y1]} />
-      <meshStandardMaterial color="#e9e7e1" roughness={0.95} />
+      <WhitePaint />
     </mesh>
   )
   return (
@@ -1169,6 +1196,8 @@ function HoldButton({ code, inputRef, label }) {
 
 export default function Cabin3D() {
   const [showDims, setShowDims] = useState(false)
+  const [tileIdx, setTileIdx] = useState(0)
+  const tile = FLOOR_OPTIONS[tileIdx]
   const [showRoof, setShowRoof] = useState(false)
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
@@ -1210,7 +1239,8 @@ export default function Cabin3D() {
 
         {/* Center the model on the world origin */}
         <group position={[-cx, 0, -cy]}>
-          <Floor onPick={handlePick} />
+          <FloorTile.Provider value={tile}>
+          <Floor onPick={handlePick} tile={tile} />
           {/* top & bottom walls: tops clipped to the roof slope */}
           <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={wallOpacity} op={TOP_WINDOW_OP} />
           <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={wallOpacity} op={ENTRANCE_OP} />
@@ -1256,6 +1286,7 @@ export default function Cabin3D() {
           {showDims && <Dimensions />}
           {showDims && <StudWallDims />}
           {showDims && <KitchenStudGap />}
+          </FloorTile.Provider>
         </group>
 
         <Grid args={[30, 30]} cellColor="#3a4050" sectionColor="#2a3040"
@@ -1264,10 +1295,12 @@ export default function Cabin3D() {
           ? <WalkControls cx={cx} cy={cy} switches={switches} inputRef={walkInput} isTouch={isTouch} />
           : <OrbitCam cx={cx} cy={cy} />}
       </Canvas>
-      <div style={{ position: 'absolute', top: 16, right: 16, display: 'flex', gap: 8 }}>
+      <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
+                    justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>
         <button
           onClick={() => setWalk(w => !w)}
           style={{
+            pointerEvents: 'auto',
             padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
             border: '1px solid rgba(255,255,255,0.15)',
             background: walk ? '#86c98a' : 'rgba(0,0,0,0.45)',
@@ -1281,6 +1314,7 @@ export default function Cabin3D() {
         <button
           onClick={() => setShowRoof(r => !r)}
           style={{
+            pointerEvents: 'auto',
             padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
             border: '1px solid rgba(255,255,255,0.15)',
             background: showRoof ? '#9ec8e0' : 'rgba(0,0,0,0.45)',
@@ -1292,8 +1326,25 @@ export default function Cabin3D() {
           {showRoof ? 'Hide roof' : 'Show roof'}
         </button>
         <button
+          onClick={() => setTileIdx(i => (i + 1) % FLOOR_OPTIONS.length)}
+          title="Switch floor tile"
+          style={{
+            pointerEvents: 'auto',
+            padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+            border: '1px solid rgba(255,255,255,0.15)',
+            background: 'rgba(0,0,0,0.45)', color: '#cbd5e1',
+            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, marginRight: 7,
+                         verticalAlign: -1, background: tile.color, border: '1px solid rgba(255,255,255,0.4)' }} />
+          Floor: {tile.name}
+        </button>
+        <button
           onClick={() => setShowDims(d => !d)}
           style={{
+            pointerEvents: 'auto',
             padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
             border: '1px solid rgba(255,255,255,0.15)',
             background: showDims ? '#e2b84a' : 'rgba(0,0,0,0.45)',

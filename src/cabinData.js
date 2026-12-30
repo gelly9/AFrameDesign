@@ -351,5 +351,16 @@ export const JOIST = {
   height:  0.20,   // vertical
 }
 
+// ── Floor tiles ───────────────────────────────────────────────────
+// Matte stone-look porcelain, long side along the room (y). The options can
+// be switched in the 3D view; the first one is the default.
+export const FLOOR_TILE = { w: 0.60, l: 1.20, joint: 0.003 }
+export const FLOOR_OPTIONS = [
+  { id: 'brown',     name: 'Brown',     color: '#77624f', grout: '#53443a' },
+  { id: 'greige',    name: 'Greige',    color: '#a89b89', grout: '#7f7466' },
+  { id: 'sandstone', name: 'Sandstone', color: '#bda682', grout: '#917d5f' },
+  { id: 'graphite',  name: 'Graphite',  color: '#4b4a48', grout: '#2f2e2d' },
+]
+
 // ── Total floor area (m²) ─────────────────────────────────────────
 export const FLOOR_AREA = W_TOP * H_LEFT + STEP_W * H_RIGHT
