@@ -128,12 +128,11 @@ export const TOP_WINDOW = {
 // ── Wood studs (15×15 cm posts, 2.43m tall) ───────────────────────
 export const STUD_SIZE   = 0.15
 export const STUD_HEIGHT = 2.43
-// Positioned so the NEAR FACE (toward the side wall) is 1.20m from it,
-// i.e. the centerline sits 1.20 + half the stud width into the room.
+// All positions are measured to the stud's CENTER, in both x and y.
 export const STUDS = [
-  { id: 'S1', cx: W_BOTTOM - 1.20 - STUD_SIZE / 2, cy: H_LEFT - 3.30 },
-  { id: 'S2', cx: 1.20 + STUD_SIZE / 2,            cy: 3.30          },
-  { id: 'S3', cx: 1.20 + STUD_SIZE / 2,            cy: H_LEFT - 3.30 },
+  { id: 'S1', cx: W_BOTTOM - 1.24, cy: H_LEFT - 2.95 },
+  { id: 'S2', cx: 1.34,            cy: 3.35          },
+  { id: 'S3', cx: 1.34,            cy: H_LEFT - 3.05 },
 ]
 
 // ── Staircase ─────────────────────────────────────────────────────
@@ -257,12 +256,12 @@ export const TV = {
 
 // ── Tie beams ─────────────────────────────────────────────────────
 // 20×20cm beams sitting on top of the studs, running front-to-back.
-// B1 spans the full depth over the x=1.20 studs (S2, S3); B2 spans from
-// the inner step wall to the front over the single x≈5.45 stud (S1).
+// B1 spans the full depth over the x=1.34 studs (S2, S3); B2 spans from
+// the inner step wall to the front over the single x=5.48 stud (S1).
 // 20cm tall × 15cm wide section.
 export const BEAMS = [
-  { id: 'B1', x: 1.20 + STUD_SIZE / 2,            width: 0.15, height: 0.20, y1: 0,      y2: H_LEFT },
-  { id: 'B2', x: W_BOTTOM - 1.20 - STUD_SIZE / 2, width: 0.15, height: 0.20, y1: STEP_Y, y2: H_LEFT },
+  { id: 'B1', x: 1.34,            width: 0.15, height: 0.20, y1: 0,      y2: H_LEFT },
+  { id: 'B2', x: W_BOTTOM - 1.24, width: 0.15, height: 0.20, y1: STEP_Y, y2: H_LEFT },
 ]
 
 // Cross joists resting on top of beams B1 & B2 (span x between them),
