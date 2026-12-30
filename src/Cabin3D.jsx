@@ -498,7 +498,7 @@ function Staircase() {
   const zMid    = (STAIR_Y1 + STAIR_Y2) / 2
   const TREAD_T = 0.05
   const OVERHANG = 0.05
-  const STEEL = '#34383d'
+  const STEEL = SLAT_OPTIONS.find(o => o.name === 'Black').color   // same black as the slats
   const OAK   = '#c9a26a'
 
   // Central inclined steel spine: bottom-right (floor) → top-left (upper floor)
@@ -521,7 +521,7 @@ function Staircase() {
     parts.push(
       <mesh key={`b${i}`} position={[xC, h - TREAD_T - 0.1, zMid]} castShadow>
         <boxGeometry args={[0.14, 0.20, 0.16]} />
-        <meshStandardMaterial color={STEEL} metalness={0.6} roughness={0.4} />
+        <TrueColorMaterial color={STEEL} roughness={0.7} />
       </mesh>
     )
   }
@@ -531,7 +531,7 @@ function Staircase() {
       {/* steel spine */}
       <mesh position={[(x1 + x2) / 2, UP_FLOOR / 2 - 0.13, zMid]} rotation={[0, 0, ang]} castShadow>
         <boxGeometry args={[len, 0.20, 0.16]} />
-        <meshStandardMaterial color={STEEL} metalness={0.6} roughness={0.4} />
+        <TrueColorMaterial color={STEEL} roughness={0.7} />
       </mesh>
       {parts}
     </group>
