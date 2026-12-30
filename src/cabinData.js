@@ -10,10 +10,10 @@ export const H_RIGHT  = 5.00   // right outer wall
 export const STEP_Y   = H_LEFT - H_RIGHT   // 3.10m — inner step vertical
 export const STEP_W   = W_BOTTOM - W_TOP   // 3.42m — inner step horizontal (derived)
 
-// Tape-measured values that don't close against the total (W_BOTTOM).
-// The model uses the derived length; the views flag the difference in red.
+// Tape-measured values checked against the total (W_BOTTOM). The model uses
+// the derived length; the views flag any difference in red.
 export const STEP_W_MEASURED         = 3.42  // confirmed; 3.30 + 3.42 = 6.72
-export const ENTRANCE_RIGHT_MEASURED = 1.35  // 1.41 + 3.94 + 1.35 = 6.70, not 6.72
+export const ENTRANCE_RIGHT_MEASURED = 1.37  // confirmed; 1.41 + 3.94 + 1.37 = 6.72
 // Dimension label: plain when measured = modelled, "measured ≠ needed" otherwise.
 export const isOff = (measured, actual) => Math.abs(measured - actual) > 0.005
 export const measuredLabel = (measured, actual) =>
