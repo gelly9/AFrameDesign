@@ -229,17 +229,20 @@ export const DINING = {
 }
 
 // ── Breakfast bar (alternative to the dining table) ───────────────
-// Tall, narrow rustic bar console: thick wood top on two slatted-panel
-// pedestals, with round bar stools on one long side. Occupies the same
-// spot as DINING; the dining table stays defined but unused.
+// Rustic bar for four, two facing two: thick wood top on a slatted panel at each
+// end, so the knees fit on both long sides. Its north end stops short of stud S1
+// and it stands 0.50m west of it, to leave a way into the kitchen. The stools are kept
+// under the top and only pulled out for sitting.
 export const BAR = {
-  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant
+  cx: 4.60, cy: H_LEFT - 2.07,
   w: 0.60,             // depth (x)
-  d: 1.60,             // length (y)
+  d: 1.40,             // length (y), 0.70 per person
   h: 1.05,             // bar height
   top: 0.05,           // top slab thickness
-  stools: 2,
-  stoolSide: 'west',   // stools on the living-room side
+  legT: 0.08,          // thickness of the end panels
+  stoolY: 0.31,        // stools this far either side of the middle (y)
+  stoolIn: -0.115,     // edge of the top → stool center, pushed in (6.5cm stands out)
+  stoolOut: 0.20,      // the same while someone sits there
   stoolR: 0.18,
   stoolH: 0.72,
 }
@@ -251,7 +254,7 @@ export const BAR = {
 // edge stays short of the entrance doors (x = 3.38), the front end clear of the
 // table and of the way in along the windows.
 export const COUCH = {
-  x1: 0.95, x2: 3.25,                       // long part, 2.30; 0.77m to the bar stools
+  x1: 0.95, x2: 3.25,                       // long part, 2.30; 0.98m to the bar stools, 0.67m in use
   y1: H_LEFT - 2.95, y2: H_LEFT - 1.10,     // short part, 1.85; back 2.5cm off S3
   d: 0.88, h: 0.80,                         // depth / back height
   backT: 0.18, armW: 0.10,

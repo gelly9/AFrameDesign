@@ -7,10 +7,10 @@ const STOOL_DK = '#5f3f27'
 const FONT     = "'Helvetica Neue',Arial,sans-serif"
 
 // Stool centers (plan meters): two per long side, both sides of the bar.
-export function barStoolCenters() {
-  const { cx, cy, w } = BAR
-  const offX = w / 2 + 0.20
-  const ys = [cy - 0.42, cy + 0.42]
+export function barStoolCenters(out = BAR.stoolIn) {
+  const { cx, cy, w, stoolY } = BAR
+  const offX = w / 2 + out
+  const ys = [cy - stoolY, cy + stoolY]
   const centers = []
   for (const side of [-1, 1]) for (const y of ys) centers.push({ x: cx + side * offX, y })
   return centers
@@ -24,7 +24,11 @@ export default function Bar({ px, py, scale }) {
   const r = stoolR * scale
   return (
     <g>
-      {/* stools */}
+      {/* stools: dashed where they stand in use, solid pushed in */}
+      {barStoolCenters(BAR.stoolOut).map((c, i) => (
+        <circle key={`o${i}`} cx={px(c.x)} cy={py(c.y)} r={r}
+                fill="none" stroke={STOOL_DK} strokeWidth={0.9} strokeDasharray="3,2.5" />
+      ))}
       {barStoolCenters().map((c, i) => (
         <circle key={i} cx={px(c.x)} cy={py(c.y)} r={r}
                 fill={STOOL} stroke={STOOL_DK} strokeWidth={1.1} />

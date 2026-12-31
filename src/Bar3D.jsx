@@ -61,8 +61,8 @@ function Stool({ x, y, r, h }) {
 
 // Standalone — render inside Cabin3D's centered group (plan coords = world).
 export default function Bar3D() {
-  const { cx, cy, w, d, h, top, stoolR, stoolH } = BAR
-  const pedT = 0.28
+  const { cx, cy, w, d, h, top, legT, stoolR, stoolH } = BAR
+  const pedT = legT - 0.032        // the slats stand out 16mm on both faces
   const legH = h - top
   return (
     <group>
@@ -72,8 +72,8 @@ export default function Bar3D() {
         <meshStandardMaterial color={WOOD} roughness={0.6} />
       </mesh>
       {/* slatted end pedestals */}
-      <SlatPedestal cx={cx} y={cy - (d / 2 - pedT / 2)} w={w} height={legH} depth={pedT} />
-      <SlatPedestal cx={cx} y={cy + (d / 2 - pedT / 2)} w={w} height={legH} depth={pedT} />
+      <SlatPedestal cx={cx} y={cy - (d / 2 - legT / 2)} w={w} height={legH} depth={pedT} />
+      <SlatPedestal cx={cx} y={cy + (d / 2 - legT / 2)} w={w} height={legH} depth={pedT} />
       {/* bar stools (two per long side) */}
       {barStoolCenters().map((s, i) => <Stool key={i} x={s.x} y={s.y} r={stoolR} h={stoolH} />)}
     </group>
