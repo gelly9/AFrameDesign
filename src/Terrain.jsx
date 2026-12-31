@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SITE } from './cabinData.js'
+import { SITE, PLACE, W_BOTTOM, H_LEFT } from './cabinData.js'
 import { TrueColorMaterial } from './materials'
 import { grassTexture } from './floorTiles'
 import dataUrl from './assets/terrain.bin?url'
@@ -36,16 +36,24 @@ const NEAR = 21                                        // rings drawn as grass (
 // The ground is level around the house and takes up the real slope from here on.
 const level = r => { const t = Math.min(1, Math.max(0, (r - 9) / 14)); return t * t * (3 - 2 * t) }
 
+const TWIN = [PLACE.twin.cx - W_BOTTOM / 2, PLACE.twin.cy - H_LEFT / 2]
+
 function read(buffer) {
   const [N, M, R0, R1, trees, houses] = new Uint16Array(buffer, 0, 6)
   const v = new Int16Array(buffer, 12), H = v.subarray(0, N * M)
   const step = Math.log(R1 / R0) / (M - 1)
   // height of the ground at world x, z
-  const at = (x, z) => {
+  const land = (x, z) => {
     const r = Math.max(R0, Math.hypot(x, z)), a = ((Math.atan2(z, x) / TAU + 1) % 1) * N, b = Math.min(M - 1.001, Math.log(r / R0) / step)
     const i = Math.floor(a) % N, j = Math.floor(b), f = a - Math.floor(a), g = b - j, k = (i + 1) % N
     const h = (H[j * N + i] * (1 - f) + H[j * N + k] * f) * (1 - g) + (H[(j + 1) * N + i] * (1 - f) + H[(j + 1) * N + k] * f) * g
     return SITE.ground + h / 10 * level(Math.hypot(x, z))
+  }
+  // a level spot for the house behind, too
+  const [tx, tz] = TWIN, spot = land(tx, tz)
+  const at = (x, z) => {
+    const t = Math.min(1, Math.max(0, (Math.hypot(x - tx, z - tz) - 10) / 8))
+    return t < 1 ? spot + (land(x, z) - spot) * t * t * (3 - 2 * t) : land(x, z)
   }
   const pairs = (from, n) => Array.from({ length: n }, (_, i) => [v[from + 2 * i] / 10, v[from + 2 * i + 1] / 10])
   return { N, M, R0, R1, step, at, trees: pairs(N * M, trees), houses: pairs(N * M + 2 * trees, houses) }

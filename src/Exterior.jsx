@@ -2,12 +2,14 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import {
   W_BOTTOM, H_LEFT, WALL_THICK, WALL_HEIGHT, STUD_HEIGHT, STEP_Y, BATH, BEAMS, ENTRANCE,
-  ROOF_PITCH_DEG, UP_FLOOR, UP_CEILING, UPSTAIRS as U, HOUSE as H, SITE,
+  ROOF_PITCH_DEG, UP_FLOOR, UP_CEILING, UPSTAIRS as U, HOUSE as H, SITE, PLACE,
   CLADDING as C, ROOFING, TERRACE_DOOR, RIGHT_WINDOW, TOP_WINDOW, BATH_WINDOW as BW, W_TOP,
 } from './cabinData.js'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { claddingTexture, beaverTailTexture } from './floorTiles'
+import { useTerrain } from './Terrain'
+import Merged from './Merged'
 
 const TAN = Math.tan(ROOF_PITCH_DEG * Math.PI / 180), COS = Math.cos(ROOF_PITCH_DEG * Math.PI / 180)
 const MID = W_BOTTOM / 2, FOOT = MID + H.eave                     // center line → eave
@@ -222,4 +224,100 @@ function Site() {
 export default function Exterior({ cladding }) {
   // the shell stops clicks, so nothing indoors reacts through a wall or the roof
   return <group onClick={e => e.stopPropagation()}><Roofs /><Facades /><Cladding color={cladding} /><Site /></group>
+}
+
+// A flat wall `t` thick from an outline in the x–height (or, with `side`, y–height) plane,
+// standing at plan y (or x) = `at`, with rectangular holes [from, to, low, high].
+function Lining({ points, holes = [], at, t = 0.03, side = false, children }) {
+  const geo = useMemo(() => {
+    const s = shape(points)
+    for (const [a, b, h1, h2] of holes) s.holes.push(new THREE.Path([[a, h1], [b, h1], [b, h2], [a, h2]].map(p => new THREE.Vector2(...p))))
+    const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false })
+    return side ? g.rotateY(-Math.PI / 2).translate(at + t, 0, 0) : g.translate(0, 0, at)
+  }, [])
+  return <mesh geometry={geo}>{children}</mesh>
+}
+
+// The inside of the twin house: bare floors, walls and ceilings, nothing in it.
+function EmptyRooms({ doors, windows }) {
+  const white = <TrueColorMaterial color="#c9c7c2" fill={0.3} roughness={1} side={THREE.DoubleSide} />
+  const screed = <TrueColorMaterial color="#8f8b84" fill={0.25} roughness={1} />
+  const top = UP_FLOOR + UP_CEILING, d = h => U.width / 2 - (h - UP_FLOOR) / TAN   // center line → slope lining at height h
+  const slope = (s, h1) => [[MID + s * d(h1), h1], [MID + s * d(top), top], [MID + s * (d(top) + 0.05), top], [MID + s * (d(h1) + 0.05), h1]]
+  const gl = ENTRANCE.fromLeft, gr = gl + ENTRANCE.width, wh = WALL_HEIGHT
+  return (
+    <>
+      <Box x1={-0.15} x2={W_BOTTOM} y1={0} y2={FRONT} h1={-0.1} h2={0}>{screed}</Box>
+      <Box x1={U.x1} x2={U.x2} y1={BACK + 0.1} y2={FRONT - 0.1} h1={UP_FLOOR - 0.03} h2={UP_FLOOR}>{screed}</Box>
+      <Box x1={U.x1 - 0.1} x2={U.x2 + 0.1} y1={BACK + 0.1} y2={FRONT - 0.1} h1={wh} h2={UP_FLOOR - 0.03}>{white}</Box>
+      <Box x1={U.x2} x2={W_BOTTOM} y1={BATH.y2} y2={FRONT - 0.1} h1={wh} h2={wh + 0.05}>{white}</Box>
+      <Prism points={slope(-1, 0)} y1={BACK + 0.1} y2={FRONT - 0.1}>{white}</Prism>
+      <Prism points={slope(1, 0)} y1={BACK + 0.1} y2={BATH.y2}>{white}</Prism>
+      <Prism points={slope(1, UP_FLOOR - 0.1)} y1={BATH.y2} y2={FRONT - 0.1}>{white}</Prism>
+      <Box x1={MID - d(top)} x2={MID + d(top)} y1={BACK + 0.1} y2={FRONT - 0.1} h1={top} h2={top + 0.03}>{white}</Box>
+      {/* back, front beside the glazing, and the kitchen's side */}
+      <Lining at={-0.03} points={[[MID - d(0), 0], [MID + d(0), 0], [MID + d(wh), wh], [MID - d(wh), wh]]} holes={windows}>{white}</Lining>
+      <Lining at={H_LEFT} points={[[MID - d(0), 0], [gl, 0], [gl, wh], [MID - d(wh), wh]]}>{white}</Lining>
+      <Lining at={H_LEFT} points={[[gr, 0], [W_BOTTOM, 0], [W_BOTTOM, wh], [gr, wh]]}>{white}</Lining>
+      <Lining side at={W_BOTTOM} points={[[STEP_Y, 0], [H_LEFT, 0], [H_LEFT, wh], [STEP_Y, wh]]} holes={doors}>{white}</Lining>
+      {/* bathroom walls */}
+      <Box x1={W_TOP} x2={W_BOTTOM + WALL_THICK} y1={BATH.y2} y2={STEP_Y} h1={0} h2={wh}>{white}</Box>
+      <Box x1={W_TOP} x2={BATH.x1} y1={0} y2={BATH.y2} h1={0} h2={wh}>{white}</Box>
+    </>
+  )
+}
+
+// The same house again, up the slope behind this one: the shell with clear glass and empty
+// rooms, and a deeper base for the hillside.
+export function Twin({ cladding }) {
+  const terrain = useTerrain()
+  if (!terrain) return null
+  const { cx, cy, turnDeg } = PLACE.twin
+  const y0 = terrain.at(cx - MID, cy - H_LEFT / 2) - SITE.ground
+  const pane = <meshStandardMaterial color="#a9bcc6" transparent opacity={0.16} roughness={0.08} metalness={0.2} depthWrite={false} />
+  const frame = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} />
+  const xr = W_BOTTOM + WALL_THICK, ceil = UP_FLOOR + UP_CEILING, half = h => U.width / 2 - h / TAN
+  const gable = [[U.x1, UP_FLOOR], [U.x2, UP_FLOOR], [MID + U.ceilingW / 2, ceil], [MID - U.ceilingW / 2, ceil]]
+  const gl = ENTRANCE.fromLeft, d1 = STEP_Y + TERRACE_DOOR.fromTop, w2 = H_LEFT - RIGHT_WINDOW.fromBottom, t2 = W_TOP - TOP_WINDOW.fromRight
+  const hole = (a, b, w, low = w.sillHeight) => [a, b, low, low + w.height]
+  const windows = [hole(t2 - TOP_WINDOW.width, t2, TOP_WINDOW), hole(BW.cx - BW.width / 2, BW.cx + BW.width / 2, BW)]
+  const doors = [hole(d1, d1 + TERRACE_DOOR.width, TERRACE_DOOR, 0.01), hole(w2 - RIGHT_WINDOW.width, w2, RIGHT_WINDOW)]
+  // frame bars around a hole [a, b, low, high], as deep as the wall
+  const ring = ([a, b, lo, hi], f = 0.06) => [[a, a + f, lo, hi], [b - f, b, lo, hi], [a, b, lo, lo + f], [a, b, hi - f, hi]]
+  return (
+    <group position={[cx, y0, cy]} rotation={[0, -turnDeg * Math.PI / 180, 0]}>
+      <group position={[-MID, 0, -H_LEFT / 2]}>
+        <Merged rev={cladding}>
+          <Roofs /><Facades /><Cladding color={cladding} /><Site />
+          {[FRONT - 0.09, BACK + 0.05].map(y => (
+            <group key={y}>
+              <Prism points={gable} y1={y} y2={y + 0.04}>{pane}</Prism>
+              {U.glazing.bars.map(h => (
+                <Box key={h} x1={MID - half(h)} x2={MID + half(h)} y1={y - 0.03} y2={y + 0.07} h1={UP_FLOOR + h - 0.07} h2={UP_FLOOR + h + 0.07}>{frame}</Box>
+              ))}
+              <Box x1={MID - 0.12} x2={MID + 0.12} y1={y - 0.03} y2={y + 0.07} h1={UP_FLOOR} h2={ceil}>{frame}</Box>
+            </group>
+          ))}
+          <Box x1={gl} x2={gl + ENTRANCE.width} y1={FRONT - 0.10} y2={FRONT - 0.06} h1={0} h2={ENTRANCE.height}>{pane}</Box>
+          {[0, 1, 3, 4].map(i => gl + i * ENTRANCE.width / 4).map(x => (
+            <Box key={x} x1={x - 0.04} x2={x + 0.04} y1={FRONT - 0.10} y2={FRONT} h1={0} h2={ENTRANCE.height}>{frame}</Box>
+          ))}
+          {windows.map(w => (
+            <group key={w[0]}>
+              {ring(w).map(([a, b, lo, hi], i) => <Box key={i} x1={a} x2={b} y1={BACK} y2={0} h1={lo} h2={hi}>{frame}</Box>)}
+              <Box x1={w[0]} x2={w[1]} y1={BACK + 0.05} y2={BACK + 0.07} h1={w[2]} h2={w[3]}>{pane}</Box>
+            </group>
+          ))}
+          {doors.map(w => (
+            <group key={w[0]}>
+              {ring(w).map(([a, b, lo, hi], i) => <Box key={i} x1={W_BOTTOM} x2={xr} y1={a} y2={b} h1={lo} h2={hi}>{frame}</Box>)}
+              <Box x1={xr - 0.07} x2={xr - 0.05} y1={w[0]} y2={w[1]} h1={w[2]} h2={w[3]}>{pane}</Box>
+            </group>
+          ))}
+          <EmptyRooms doors={doors} windows={windows} />
+          <Box x1={BACK} x2={xr} y1={BACK} y2={FRONT} h1={-1.6} h2={-0.12}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
+        </Merged>
+      </group>
+    </group>
+  )
 }

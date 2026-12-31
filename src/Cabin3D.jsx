@@ -23,7 +23,7 @@ import StairRailing from './StairRailing'
 import Merged from './Merged'
 import CoatRack from './CoatRack'
 import Bathroom from './Bathroom'
-import Exterior from './Exterior'
+import Exterior, { Twin } from './Exterior'
 import Surroundings from './Surroundings'
 import Lamp, { Spot, PHONE } from './Lamp'
 import { SocketPlate, SwitchPlate } from './WallPlates'
@@ -1252,6 +1252,7 @@ export default function Cabin3D() {
             <meshStandardMaterial color="#8d9196" roughness={0.35} metalness={0.7} />
           </mesh>
           <Exterior cladding={clad.color} />
+          <Twin cladding={clad.color} />
           {TRIPLE_PLATES.map(p => (
             <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
               <SocketPlate count={TRIPLE.count} position={[0, TRIPLE.socketH, 0]} />

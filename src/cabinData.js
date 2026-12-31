@@ -563,10 +563,14 @@ export const SITE = {
 // repository is public, so the exact place stays out of it.
 export const PLACE = {
   latitude: 46.6, facing: 72,
-  road: [[22,-75],[25,-40],[26.1,-7.6],[26.1,2.1],[25.2,9.9],[23.7,21.8],[19.6,26.9],[9.4,30.1],[-2.5,34.8],[-13.3,38.2],[-25.1,43],[-36.8,47.2],[-51.9,52],[-58,53.8],[-82,58],[-110,63],[-140,72]], roadW: 3.4,
+  road: [[27.4,-15],[26.8,-8],[26.1,2.1],[25.2,9.9],[23.7,21.8],[19.6,26.9],[9.4,30.1],[-2.5,34.8],[-13.3,38.2],[-25.1,43],[-36.8,47.2],[-51.9,52],[-58,53.8],[-82,58],[-110,63],[-140,72]], roadW: 3.4,
   yard: [[22.9,11.9],[21.8,16.9],[17.6,16.6],[13.5,18.5],[12.9,22.6],[8.5,24.4],[3.5,25.7],[-0.5,18.2],[8.7,15.8],[16.6,13]],   // gravel
-  // (the picture ends at y = -8: the road beyond is a guess; its other end is from a photo)
+  // (it starts at the yard of the house behind, nothing goes further up; its far end is from a photo)
   tree: [9, 58.3],                      // the one large tree nearby
+  // The same house once more, uphill behind this one (from a newer satellite picture, about
+  // ±1 m): its middle, and how far it is turned clockwise. `yard`: the gravel between the two.
+  twin: { cx: 9.5, cy: -29.1, turnDeg: 4.8 },
+  twinYard: [[27.9,-13.8],[25,-11.1],[20.3,-12.6],[15.3,-12.9],[3.8,-11.2],[2.8,-17.5],[9.2,-18],[16.5,-16.5],[23.3,-17.4]],
 }
 // Sun shown by day: a midsummer morning, solar time (about 9:20 on the clock).
 export const SUN = { declination: 23.4, hour: 8 }

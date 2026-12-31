@@ -76,19 +76,22 @@ function drape(rows, at, lift) {
 
 // Open meadow with the road, the gravel yard and the one big tree, as on the satellite picture.
 function Site({ at }) {
-  const { road, yard } = useMemo(() => {
+  const { road, yard, twinYard } = useMemo(() => {
     const line = new THREE.CatmullRomCurve3(PLACE.road.map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(150)
     const side = s => line.map((p, i) => {
       const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y)
       const w = s * (PLACE.roadW / 2 + 0.18 * Math.sin(i * 1.7 + s) + 0.10 * Math.sin(i * 4.1))
       return [p.x - (b.y - a.y) / l * w, p.y + (b.x - a.x) / l * w]
     })
-    const soft = new THREE.CatmullRomCurve3(PLACE.yard.map(([x, y]) => new THREE.Vector3(x, y, 0)), true).getSpacedPoints(60).map(p => [p.x, p.y])
     const [l, rgt] = [side(1), side(-1)], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    const gravelYard = outline => {
+      const soft = new THREE.CatmullRomCurve3(outline.map(([x, y]) => new THREE.Vector3(x, y, 0)), true).getSpacedPoints(60).map(p => [p.x, p.y])
+      return drape(range(30).map((_, i) => range(8).map(t => mix(soft[i], soft[60 - i], t))), at, 0.10)
+    }
     const range = n => Array.from({ length: n + 1 }, (_, i) => i / n)
     return {
       road: drape(l.map((p, i) => range(4).map(t => mix(p, rgt[i], t))), at, 0.07),
-      yard: drape(range(30).map((_, i) => range(8).map(t => mix(soft[i], soft[60 - i], t))), at, 0.10),
+      yard: gravelYard(PLACE.yard), twinYard: gravelYard(PLACE.twinYard),
     }
   }, [at])
   const leaves = useMemo(() => {
@@ -105,6 +108,7 @@ function Site({ at }) {
     <>
       <mesh geometry={road} receiveShadow {...quiet}>{gravel}</mesh>
       <mesh geometry={yard} receiveShadow {...quiet}>{gravel}</mesh>
+      <mesh geometry={twinYard} receiveShadow {...quiet}>{gravel}</mesh>
       <group position={[PLACE.tree[0] - CX, at(PLACE.tree[0] - CX, PLACE.tree[1] - CY), PLACE.tree[1] - CY]} scale={0.65}>
         <mesh geometry={leaves} {...quiet}><TrueColorMaterial color="#3f5a2c" fill={0.15} roughness={1} /></mesh>
         <mesh position={[0, 1.8, 0]} {...quiet}><cylinderGeometry args={[0.22, 0.34, 3.6, 12]} /><TrueColorMaterial color="#54412f" fill={0.15} roughness={1} /></mesh>
