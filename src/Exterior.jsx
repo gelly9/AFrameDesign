@@ -18,7 +18,7 @@ const leanTop = x => leanUnder(x) + L.t
 // distance from the center line where the terrace roof meets the main slope
 const JOIN = (TOP - leanTop(MID)) / (TAN - LTAN)
 
-const TILES = '#34383c', TIMBER = '#6f4a30', BLACK = '#17191b', CONCRETE = '#8b8c89', BLOCK = '#777a79'
+const TILES = '#34383c', TIMBER = '#6f4a30', BLACK = '#17191b', CONCRETE = '#8b8c89'
 const shape = p => new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)))
 
 // A profile in the x–height plane, pulled from y1 to y2 along the house.
@@ -120,30 +120,17 @@ function Facades() {
   )
 }
 
-// Concrete slab on block pillars, the terrace, and the sloping ground.
+// Concrete slab lying on flat ground, and the terrace.
 function Site() {
-  const { slabTop: T, slabT, terraceX2: X2, groundFront: GF, groundBack: GB, pillar: W } = SITE
-  const y1 = BACK - 0.05, y2 = FRONT + 0.15, under = T - slabT
-  const ground = useMemo(() => {
-    const R = 45
-    const g = new THREE.ExtrudeGeometry(shape([[-R, GB], [y1 - 0.5, GB], [y2 - 0.6, GF], [R, GF], [R, GF - 1], [-R, GF - 1]]),
-      { depth: 2 * R, bevelEnabled: false })
-    g.rotateY(-Math.PI / 2)                                       // profile runs along the plan's y
-    g.translate(R + MID, 0, 0)
-    return g
-  }, [])
-  const gy = y => y <= y1 - 0.5 ? GB : Math.max(GF, GB + (GF - GB) * (y - y1 + 0.5) / (y2 - 0.1 - y1))
-  const block = <TrueColorMaterial color={BLOCK} fill={0.2} />
-  const xs = [W / 2 - WALL_THICK, MID, W_BOTTOM, X2 - W / 2]
+  const { slabTop: T, slabT, terraceX2: X2, ground } = SITE
+  const y1 = BACK - 0.05, y2 = FRONT + 0.15
   const post = { x1: X2 - 0.30, x2: X2 - 0.15 }
   return (
     <>
-      <mesh geometry={ground} receiveShadow><TrueColorMaterial color="#6f7f4d" fill={0.25} roughness={1} /></mesh>
-      <Box x1={BACK - 0.02} x2={X2} y1={y1} y2={y2} h1={under} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
-      {xs.map(x => (
-        <Box key={x} x1={x - W / 2} x2={x + W / 2} y1={y2 - 0.05 - W} y2={y2 - 0.05} h1={GF - 0.3} h2={under}>{block}</Box>
-      ))}
-      <Box x1={BACK} x2={X2} y1={H_LEFT / 2 - 0.1} y2={H_LEFT / 2 + 0.1} h1={gy(H_LEFT / 2) - 0.3} h2={under}>{block}</Box>
+      <mesh position={[MID, ground, H_LEFT / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[90, 90]} /><TrueColorMaterial color="#6f7f4d" fill={0.25} roughness={1} />
+      </mesh>
+      <Box x1={BACK - 0.02} x2={X2} y1={y1} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
       {/* terrace: edge beam on two posts */}
       <Box {...post} y1={STEP_Y} y2={Y2 - 0.12} h1={leanUnder(X2) - 0.20} h2={leanUnder(X2) + 0.02}><TrueColorMaterial color={TIMBER} fill={0.2} /></Box>
       {[STEP_Y + 0.15, FRONT - 0.15].map(y => (

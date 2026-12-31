@@ -535,6 +535,6 @@ export const HOUSE = {
 }
 export const SITE = {
   terraceX2: 10.50,                    // the photo is cut off there; at least this far
-  slabTop: -0.10, slabT: 0.35, pillar: 0.35,
-  groundFront: -2.75, groundBack: -0.55,   // hillside: rises toward the back
+  slabTop: -0.10, slabT: 0.35,
+  ground: -0.25,                       // flat for now; really a hillside, with the slab on block pillars
 }
