@@ -796,14 +796,10 @@ function CeilingSpot({ x, z, h, on, showFixtures }) {
   }, [x, z])
   return (
     <group>
-      {on && (
-        <>
-          <primitive object={target} />
-          <spotLight position={[x, h, z]} target={target}
-            angle={0.6} penumbra={0.6} intensity={18} distance={6} decay={2}
-            color="#ffe6c0" />
-        </>
-      )}
+      <primitive object={target} />
+      <spotLight position={[x, h, z]} target={target}
+        angle={0.6} penumbra={0.6} intensity={on ? 18 : 0} distance={6} decay={2}
+        color="#ffe6c0" />
       {showFixtures && (
         <>
           <mesh position={[x, h + 0.01, z]}>
@@ -867,7 +863,7 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
         <meshStandardMaterial color="#fff4dc"
           emissive={on ? '#ffd98a' : '#3a3a3a'} emissiveIntensity={on ? 2 : 0} toneMapped={false} />
       </mesh>
-      {on && <pointLight position={[cx, coneBottom, y]} intensity={6} distance={5} decay={2} color="#ffe6b8" />}
+      <pointLight position={[cx, coneBottom, y]} intensity={on ? 6 : 0} distance={5} decay={2} color="#ffe6b8" />
     </group>
   )
 }
@@ -967,18 +963,22 @@ function StillShadows() {
 }
 
 // Every lamp costs time on every pixel, also behind a wall or floor. While walking,
-// skip the ones that cannot be seen: the bedrooms' from the ground floor, and from
-// inside a bedroom the ground floor's. The hall light always stays.
+// only those that matter where you stand are on, and always the same number (4 spots
+// and 5 point lights): another number needs other shaders, which stalls the picture.
+// Lamps switched off keep their place with intensity 0 for the same reason.
 const lampAt = new THREE.Vector3()
 function lampsNear(scene, ground, y, cy) {
   const { hall } = UPSTAIRS
+  const up = ground > UP_FLOOR / 2, onTop = ground > UP_FLOOR - 0.3
   const inBedroom = isUp(ground) && (y < hall.y1 - 0.1 || y > hall.y2 + 0.1)
   scene.traverse(o => {
     if (!o.isPointLight && !o.isSpotLight) return
     o.getWorldPosition(lampAt)
-    const lampY = lampAt.z + cy
-    if (lampAt.y < UP_FLOOR) o.visible = !inBedroom
-    else if (lampY < hall.y1 || lampY > hall.y2) o.visible = ground > UP_FLOOR / 2
+    const lampY = lampAt.z + cy, upstairs = lampAt.y > UP_FLOOR
+    if (o.name === 'spare') o.visible = inBedroom                   // for the dining and living lamps
+    else if (o.isSpotLight) o.visible = upstairs === onTop          // reading lamps or kitchen spots
+    else if (upstairs) o.visible = up || (lampY > hall.y1 && lampY < hall.y2)
+    else o.visible = !up || (lampY > STEP_Y && !inBedroom)          // bathroom and nook: from below only
   })
 }
 
@@ -993,7 +993,6 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   const vel = useRef(new THREE.Vector3()), spin = useRef(0)   // eased speed
   const yaw = useRef(0), pitch = useRef(0)
   const ground = useRef(0)                 // floor height under the camera
-  const frames = useRef(0)
   const applyLook = () =>
     camera.quaternion.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'))
 
@@ -1123,15 +1122,6 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     }
     // ride the stair ramp (or stay at eye height on the current floor)
     camera.position.y += (ground.current + EYE - camera.position.y) * (1 - Math.exp(-delta * 15))
-    // Each set of lamps needs its own shaders: build them all while entering, so
-    // that changing floors does not stall.
-    if (frames.current < 10 && ++frames.current === 10) {
-      const { hall, back } = UPSTAIRS
-      for (const y of [back.y1, (hall.y1 + hall.y2) / 2]) {
-        lampsNear(scene, UP_FLOOR, y, cy)
-        gl.compile(scene, camera)
-      }
-    }
     lampsNear(scene, ground.current, camera.position.z + cy, cy)
   })
   useEffect(() => () => scene.traverse(o => { if (o.isPointLight || o.isSpotLight) o.visible = true }), [scene])
@@ -1304,6 +1294,7 @@ export default function Cabin3D() {
           ))}
           <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
           <JoistPendant on={nookOn} {...NOOK_LIGHT} />
+          {walk && [0, 1].map(i => <pointLight key={i} name="spare" intensity={0} visible={false} />)}
           <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
                        gangs={[{ on: bathOn, toggle: toggleBath }]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}
