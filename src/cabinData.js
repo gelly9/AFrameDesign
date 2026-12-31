@@ -561,8 +561,9 @@ export const SITE = {
 // repository is public, so the exact place stays out of it.
 export const PLACE = {
   latitude: 46.6, facing: 72,
-  road: [[26.1,-7.6],[26.1,2.1],[25.2,9.9],[23.7,21.8],[19.6,26.9],[9.4,30.1],[-2.5,34.8],[-13.3,38.2],[-25.1,43],[-36.8,47.2],[-51.9,52],[-58,53.8]], roadW: 3.4,
+  road: [[22,-75],[25,-40],[26.1,-7.6],[26.1,2.1],[25.2,9.9],[23.7,21.8],[19.6,26.9],[9.4,30.1],[-2.5,34.8],[-13.3,38.2],[-25.1,43],[-36.8,47.2],[-51.9,52],[-58,53.8]], roadW: 3.4,
   yard: [[22.9,11.9],[21.8,16.9],[17.6,16.6],[13.5,18.5],[12.9,22.6],[8.5,24.4],[3.5,25.7],[-0.5,18.2],[8.7,15.8],[16.6,13]],   // gravel
+  // (the picture ends at y = -8: the road beyond is a guess)
   tree: [9, 58.3],                      // the one large tree nearby
 }
 // Sun shown by day: a midsummer morning, solar time (about 9:20 on the clock).

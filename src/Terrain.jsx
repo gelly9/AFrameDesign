@@ -65,13 +65,25 @@ function rings({ N, R0, R1, step, at }, radii, picture) {
   return g
 }
 
+// Uneven crown instead of a smooth ball (same corner, same shift, so it stays closed).
+function ragged(g) {
+  const p = g.attributes.position, v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    const n = Math.sin(v.x * 5.1 + v.y * 3.7) * Math.cos(v.z * 4.3 - v.y * 2.9)
+    v.multiplyScalar(1 + n * 0.16); p.setXYZ(i, v.x, v.y, v.z)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 function Many({ geometry, at, list, children, place }) {
   const ref = useRef()
   useLayoutEffect(() => {
     const o = new THREE.Object3D(), c = new THREE.Color()
     list.forEach(([x, z], i) => {
       const rand = k => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s) }
-      place(o, rand, c, x, z); o.position.set(x, at(x, z), z); o.updateMatrix()
+      place(o, rand, c); o.position.set(x, at(x, z), z); o.updateMatrix()
       ref.current.setMatrixAt(i, o.matrix); ref.current.setColorAt(i, c)
     })
     ref.current.instanceMatrix.needsUpdate = true
@@ -81,10 +93,9 @@ function Many({ geometry, at, list, children, place }) {
   return <instancedMesh ref={ref} args={[geometry, undefined, list.length]} raycast={() => null}>{children}</instancedMesh>
 }
 
-// The map does not give heights. Between the house and the town they are kept low, so
-// that the town shows.
-const tree = (o, rand, c, x, z) => {
-  const s = (0.75 + rand(1) * 0.6) * (z > Math.abs(x) * 0.35 ? 0.42 : 1)
+// The map does not give heights: kept low (3 to 6 m), so that the town and the hills show.
+const tree = (o, rand, c) => {
+  const s = 0.32 + rand(1) * 0.22
   o.scale.set(s * (0.9 + rand(2) * 0.4), s * (0.9 + rand(3) * 0.5), s); o.rotation.y = rand(4) * 6
   c.setRGB(0.8 + rand(5) * 0.4, 0.85 + rand(6) * 0.3, 0.8 + rand(7) * 0.3)
 }
@@ -150,7 +161,7 @@ export default function Terrain({ terrain, night }) {
   }, [])
   const shapes = useMemo(() => ({
     tree: mergeGeometries([[0, 4.6, 0, 3.6], [1.6, 7.2, 0.6, 2.7], [-1.3, 6.6, -1.0, 2.6]].map(([x, y, z, s]) =>
-      new THREE.IcosahedronGeometry(s, 1).translate(x, y, z))),
+      ragged(new THREE.IcosahedronGeometry(s, 1)).translate(x, y, z))),
     walls: new THREE.BoxGeometry(1, 1.6, 1).translate(0, 0.2, 0),
     roof: new THREE.CylinderGeometry(0.02, 0.78, 0.7, 4, 1).rotateY(Math.PI / 4).translate(0, 1.33, 0),
   }), [])
