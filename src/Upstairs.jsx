@@ -260,14 +260,35 @@ function GlassGable({ y, out }) {
       s.holes.push(new THREE.Path(pts(p.map(([d, h]) => [U.x1 + d, h]))))
       s.holes.push(new THREE.Path(pts(p.map(([d, h]) => [U.x2 - d, h]))))
     }
-    return new THREE.ExtrudeGeometry(s, { depth: g.thick, bevelEnabled: false })
+    // sashes of the opening panes (middle tier), standing 1.5cm proud on the room side
+    const [a, b] = tiers[1], w = g.sash, slant = w / Math.sin(U.pitchDeg * Math.PI / 180)
+    const ring = (lo, hi, foot, post) => [[foot + lo / TAN, lo], [post, lo], [post, hi], [foot + hi / TAN, hi]]
+    const sashes = [d => U.x1 + d, d => U.x2 - d].map(X => {
+      const at = p => pts(p.map(([d, h]) => [X(d), h]))
+      const sh = new THREE.Shape(at(ring(a, b, side, inner)))
+      sh.holes.push(new THREE.Path(at(ring(a + w, b - w, side + slant, inner - w))))
+      return { geo: new THREE.ExtrudeGeometry(sh, { depth: g.thick, bevelEnabled: false }), handle: [X(side + slant / 2 + (a + b) / 2 / TAN), (a + b) / 2] }
+    })
+    return { frame: new THREE.ExtrudeGeometry(s, { depth: g.thick, bevelEnabled: false }), sashes }
   }, [g])
   const glass = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(pts(PROFILE))), [])
   return (
     <group>
-      <mesh geometry={geo} position={[0, 0, out < 0 ? y - g.thick : y]} castShadow>
+      <mesh geometry={geo.frame} position={[0, 0, out < 0 ? y - g.thick : y]} castShadow>
         <meshStandardMaterial color="#16181a" roughness={0.5} side={THREE.DoubleSide} />
       </mesh>
+      {geo.sashes.map(({ geo: sash, handle: [hx, hy] }, i) => (
+        <group key={i}>
+          <mesh geometry={sash} position={[0, 0, (out < 0 ? y - g.thick : y) - out * 0.015]}>
+            <meshStandardMaterial color="#26292c" roughness={0.5} side={THREE.DoubleSide} />
+          </mesh>
+          {/* handle, in line with the sloped side */}
+          <group position={[hx, hy, y]} rotation={[0, 0, (i ? 1 : -1) * (90 - U.pitchDeg) * Math.PI / 180]}>
+            <mesh position={[0, 0, -out * 0.025]}><boxGeometry args={[0.03, 0.07, 0.02]} /><meshStandardMaterial color="#8d9092" roughness={0.4} /></mesh>
+            <mesh position={[0, -0.05, -out * 0.045]}><boxGeometry args={[0.02, 0.13, 0.02]} /><meshStandardMaterial color="#8d9092" roughness={0.4} /></mesh>
+          </group>
+        </group>
+      ))}
       <mesh geometry={glass} position={[0, 0, y + out * g.thick / 2]}>
         <meshStandardMaterial color="#cfe3ee" transparent opacity={0.14} roughness={0.05} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>

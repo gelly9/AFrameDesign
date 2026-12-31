@@ -401,8 +401,10 @@ export const UPSTAIRS = {
   pitchDeg: ROOF_PITCH_DEG,                            // ESTIMATE; the slopes start at the floor (photo)
   // From site photos of both rooms, scaled off the 15cm post (±10cm, NOT MEASURED):
   ceilingW: 0.45,                                      // flat strip along the top
-  // Both end walls are fully glazed, split by a timber post and two bars.
-  glazing: { bars: [0.88, 1.87], barH: 0.14, frame: 0.09, thick: 0.07, post: 0.15 },
+  // Both end walls are fully glazed, split by a timber post and two bars. The panes between
+  // the bars open (given), left and right of the post, in both rooms; hinged at the
+  // post, handle on the sloped side (given); `sash` is their frame (estimate).
+  glazing: { bars: [0.88, 1.87], barH: 0.14, frame: 0.09, thick: 0.07, post: 0.15, sash: 0.055 },
 }
 // Brown plank parquet in the rooms and the hall, laid toward the glazing.
 export const UP_PARQUET = { w: 0.18, l: 2.00, color: '#80593a', joint: '#3b2616' }
