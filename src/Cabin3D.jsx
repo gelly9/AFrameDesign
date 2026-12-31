@@ -30,7 +30,7 @@ import { SocketPlate, SwitchPlate } from './WallPlates'
 import { UpstairsModel, CeilingLight, WallSwitch } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, TREAD, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
+import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, TREAD, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE, SITE } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -56,7 +56,7 @@ const OPENINGS = [
     wall: 'right', kind: 'door',
     p: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop],
     q: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop + TERRACE_DOOR.width],
-    sill: 0, h: TERRACE_DOOR.height, recess: TERRACE_DOOR.recess, glass: true, doorCols: [0], handle: 1,   // hinged on the stair side
+    sill: 0, h: TERRACE_DOOR.height, recess: TERRACE_DOOR.recess, glass: true, doorCols: [0], handle: 1, swing: 1,   // hinged on the stair side, opens onto the terrace
   },
   // Right window — right wall, measured from bottom
   {
@@ -189,6 +189,33 @@ const THICK = WALL_THICK   // 0.20m, built outward from the interior line
 // Change this one value to recolor the whole timber frame.
 const TIMBER = '#b5793f'   // honey-stained pine, matched to a site photo
 
+// Open or shut, for walking through; set by the door itself.
+const terraceDoor = { open: false }
+
+// The part of the terrace door that moves, hinged at local (x, z). Click to open or close.
+function SwingLeaf({ x, z, swing, children }) {
+  const [open, setOpen] = useState(terraceDoor.open)
+  const ref = useRef(), wide = swing * Math.PI / 2
+  const toggle = e => {
+    if (e.delta >= 5) return
+    e.stopPropagation()
+    // it does not shut on someone standing in the doorway, who would be stuck there
+    const at = ref.current.parent.worldToLocal(e.camera.position.clone())     // in the wall's own axes
+    if (open && at.x > x - 0.1 && at.x < x + TERRACE_DOOR.width && Math.abs(at.z) < 0.6) return
+    setOpen(!open)
+  }
+  useEffect(() => { terraceDoor.open = open }, [open])
+  useFrame((_, frame) => {
+    const g = ref.current, to = open ? wide : 0
+    g.rotation.y += (to - g.rotation.y) * (1 - Math.exp(-Math.min(frame, 0.05) * 7))
+  })
+  return (
+    <group ref={ref} position={[x, 0, z]} onClick={toggle}>
+      <group position={[-x, 0, -z]}>{children}</group>
+    </group>
+  )
+}
+
 // ── A single door/window, optionally glass with mullions + transom ──
 function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const h = op.h
@@ -198,7 +225,7 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const barT  = 0.06               // mullion thickness
   const frameColor = '#17191b'
 
-  const bars = []
+  const bars = [], leaf = op.swing ? [] : bars          // leaf: what swings
   const top = cy + h / 2
 
   // outer frame ring
@@ -251,10 +278,10 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
       [[lx - innerW / 2 + sash / 2, midY, 0], [sash, leafTop - leafBot, 0.07]],
       [[lx + innerW / 2 - sash / 2, midY, 0], [sash, leafTop - leafBot, 0.07]],
     ]
-    parts.forEach(([position, args], i) => bars.push(
+    parts.forEach(([position, args], i) => leaf.push(
       <mesh key={`d${j}-${i}`} position={position}><boxGeometry args={args} /><meshStandardMaterial color="#202326" roughness={0.6} /></mesh>
     ))
-    if (side > 0) for (const z of [-1, 1]) bars.push(        // one lever, on the leaf that opens first
+    if (side > 0) for (const z of [-1, 1]) leaf.push(        // one lever, on the leaf that opens first
       <mesh key={`d${j}h${z}`} position={[lx + side * (innerW / 2 - sash / 2 - 0.04), cy - h / 2 + 1.05, z * 0.06]}>
         <boxGeometry args={[0.13, 0.025, 0.03]} />
         <meshStandardMaterial color="#0c0d0e" roughness={0.5} />
@@ -273,10 +300,9 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
     )
   }
 
-  return (
-    <group>
+  const pane = (
       <mesh position={[cx, cy, 0]}>
-        <boxGeometry args={[w, h, panelDepth]} />
+        <boxGeometry args={op.swing ? [w - 2 * barT, h - 2 * barT, 0.02] : [w, h, panelDepth]} />
         <meshStandardMaterial
           color={op.tint ? '#1b2023' : isGlass ? '#a9bcc6' : '#4a3925'}
           metalness={isGlass ? 0.2 : 0}
@@ -286,6 +312,10 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
           depthWrite={!isGlass}
         />
       </mesh>
+  )
+  return (
+    <group>
+      {op.swing ? <SwingLeaf x={cx - w / 2 + barT} z={-0.035 * op.swing} swing={op.swing}>{pane}{leaf}</SwingLeaf> : pane}
       {bars}
     </group>
   )
@@ -907,6 +937,7 @@ function onStair(x, y) {
 // the left); elsewhere it stays on the level it is on.
 const isUp = from => from > UP_FLOOR / 2
 function groundHeight(x, y, from) {
+  if (x > W_BOTTOM + WALL_THICK && !isUp(from)) return SITE.slabTop
   if (!onStair(x, y)) return isUp(from) ? UP_FLOOR : 0
   return (STAIR_X2 - x) / STAIR.run * UP_FLOOR
 }
@@ -937,10 +968,22 @@ function walkClearUp(x, y) {
     || (inDoor(front) && y > hall.y2 - 0.1  && y < front.y1 + 0.2)
 }
 
+// Outside one can walk on the terrace, and through its door while that is open.
+const DOOR_Y = [STEP_Y + TERRACE_DOOR.fromTop, STEP_Y + TERRACE_DOOR.fromTop + TERRACE_DOOR.width]
+const inTerraceDoor = (x, y) => terraceDoor.open && y > DOOR_Y[0] + 0.18 && y < DOOR_Y[1] - 0.15
+  && x > W_BOTTOM - BODY_R - 0.05 && x < W_BOTTOM + WALL_THICK + BODY_R + 0.05
+function onTerrace(x, y) {
+  const wall = W_BOTTOM + WALL_THICK, end = SITE.terraceX2
+  if (x < wall + 0.25 || x > end - 0.1 || y < BATH.y2 + 0.2 || y > H_LEFT + WALL_THICK + 0.05) return false
+  if (terraceDoor.open && x < wall + TERRACE_DOOR.width + 0.1 && y < DOOR_Y[0] + 0.18) return false   // the open leaf
+  return ![STEP_Y + 0.15, H_LEFT + WALL_THICK - 0.15].some(p => Math.hypot(x - (end - 0.225), y - p) < 0.28)   // roof posts
+}
+
 // Walk collision: inside the walls and clear of furniture (a camera is a
 // point, so a smaller margin than the standing figure feels better). The
 // staircase is intentionally walkable, so its footprint is skipped.
 function walkClear(x, y) {
+  if (inTerraceDoor(x, y) || onTerrace(x, y)) return true
   if (!insideRoomClear(x, y)) return false
   if (headroomAt(x, y) < 1.75) return false          // eye height 1.65 under the slope
   if (x > STAIR_X1 - 0.1 && x < STAIR_RAIL.startX + 0.1 && Math.abs(y - STAIR_RAIL.y) < 0.15) return false   // stair railing
