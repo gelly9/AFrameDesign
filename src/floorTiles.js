@@ -217,3 +217,33 @@ export function stuccoTexture(c) {
   tex.anisotropy = 8
   return (cache.stucco = tex)
 }
+
+// Solid oak, grain running up the texture. One repeat is 0.6 m across × 1.2 m along.
+export function oakTexture(color) {
+  const key = `oak${color}`
+  if (cache[key]) return cache[key]
+  const W = 1024, H = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const g = canvas.getContext('2d'), rand = rng(17)
+  g.fillStyle = color
+  g.fillRect(0, 0, W, H)
+  const line = (x, amp, phase, width, style) => {        // waves close on themselves, so it tiles
+    g.strokeStyle = style; g.lineWidth = width
+    g.beginPath()
+    for (let y = 0; y <= H; y += 32) g.lineTo(x + Math.sin(y / H * 2 * Math.PI + phase) * amp + Math.sin(y / H * 6 * Math.PI + phase * 2) * amp * 0.3, y)
+    g.stroke()
+  }
+  for (let i = 0; i < 16; i++) line(rand() * W, 14, rand() * 6, 30 + rand() * 60, rand() < 0.5 ? 'rgba(50,25,8,0.07)' : 'rgba(255,220,170,0.07)')
+  for (let i = 0; i < 150; i++) line(rand() * W, 10, 1 + rand() * 0.8, 0.8 + rand() * 2.6, rand() < 0.75 ? `rgba(45,22,8,${0.10 + rand() * 0.18})` : `rgba(255,225,180,${0.06 + rand() * 0.10})`)
+  for (let i = 0; i < 2600; i++) {                       // pores
+    g.fillStyle = `rgba(35,16,5,${0.12 + rand() * 0.2})`
+    g.fillRect(rand() * W, rand() * H, 1.2, 10 + rand() * 34)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / 0.6, 1 / 1.2)
+  tex.anisotropy = 8
+  return (cache[key] = tex)
+}

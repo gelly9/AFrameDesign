@@ -13,7 +13,7 @@ export function TrueColorMaterial({ map = null, color = '#ffffff', fill = 0.3, .
     if (m && m.envMap !== scene.environment) { m.envMap = scene.environment; m.needsUpdate = true }
   })
   return (
-    <meshStandardMaterial ref={ref} map={map} color={color} roughness={0.85} envMapIntensity={0.12}
+    <meshStandardMaterial ref={ref} dithering map={map} color={color} roughness={0.85} envMapIntensity={0.12}
                           emissive={color} emissiveMap={map} emissiveIntensity={fill} {...props} />
   )
 }

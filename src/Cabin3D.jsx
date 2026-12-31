@@ -9,7 +9,7 @@ import {
   ENTRANCE, TERRACE_DOOR, BATHROOM_DOOR, RIGHT_WINDOW, TOP_WINDOW,
   STUD_SIZE, STUD_HEIGHT, JOIST_BOTTOM, JOIST_REVEAL, STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  BEAMS, JOIST,
+  BEAMS, JOIST, JOIST_YS, hangAt,
 } from './cabinData.js'
 import Kitchen3D from './Kitchen3D'
 import { kitchenUnitRects } from './Kitchen.jsx'
@@ -17,7 +17,7 @@ import DiningTable3D from './DiningTable3D'   // kept for later; bar is used ins
 import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
-import { floorTexture } from './floorTiles'
+import { floorTexture, oakTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
@@ -28,7 +28,7 @@ import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
 import { UpstairsModel, CeilingLight, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
+import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, TREAD, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -54,14 +54,14 @@ const OPENINGS = [
     wall: 'right', kind: 'door',
     p: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop],
     q: [W_BOTTOM, STEP_Y + TERRACE_DOOR.fromTop + TERRACE_DOOR.width],
-    sill: 0, h: TERRACE_DOOR.height, recess: TERRACE_DOOR.recess,
+    sill: 0, h: TERRACE_DOOR.height, recess: TERRACE_DOOR.recess, glass: true, doorCols: [0], handle: 1,   // hinged on the stair side
   },
   // Right window — right wall, measured from bottom
   {
     wall: 'right', kind: 'window',
     p: [W_BOTTOM, H_LEFT - RIGHT_WINDOW.fromBottom - RIGHT_WINDOW.width],
     q: [W_BOTTOM, H_LEFT - RIGHT_WINDOW.fromBottom],
-    sill: RIGHT_WINDOW.sillHeight, h: RIGHT_WINDOW.height, recess: RIGHT_WINDOW.recess,
+    sill: RIGHT_WINDOW.sillHeight, h: RIGHT_WINDOW.height, recess: RIGHT_WINDOW.recess, cols: 2,
   },
   // Top window — top wall, measured from right end (x = W_TOP)
   {
@@ -242,7 +242,7 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
     const cut = op.post && j === cols / 2 ? (op.post - barT) / 2 : 0
     const lx = cx - w / 2 + (j + 0.5) * colW + cut / 2
     const innerW = colW - barT - cut, midY = (leafTop + leafBot) / 2
-    const side = Math.sign(meetX - lx)
+    const side = op.handle || Math.sign(meetX - lx)
     const parts = [
       [[lx, leafTop - sash / 2, 0], [innerW, sash, 0.07]],
       [[lx, leafBot + sash / 2, 0], [innerW, sash, 0.07]],
@@ -494,10 +494,16 @@ function Staircase() {
   const nSteps  = Math.round(STAIR.run / STAIR.treadDepth)
   const rise    = UP_FLOOR / nSteps
   const zMid    = (STAIR_Y1 + STAIR_Y2) / 2
-  const TREAD_T = 0.05
-  const OVERHANG = 0.05
+  const TREAD_T = TREAD.thick
   const STEEL = SLAT_OPTIONS.find(o => o.name === 'Black').color   // same black as the slats
-  const OAK   = '#c9a26a'
+  // each tread a different cut of the board, grain along the step on every face
+  const treads = useMemo(() => Array.from({ length: nSteps }, (_, i) => {
+    const g = new THREE.BoxGeometry(STAIR.treadDepth + TREAD.overhang, TREAD_T, STAIR.width)
+    const p = g.attributes.position, n = g.attributes.normal
+    for (let k = 0; k < p.count; k++)
+      g.attributes.uv.setXY(k, (Math.abs(n.getX(k)) > 0.5 ? p.getY(k) : p.getX(k)) + i * 0.137, p.getZ(k) + i * 0.31)
+    return g
+  }), [])
 
   // Central inclined steel spine: bottom-right (floor) → top-left (upper floor)
   const x1 = STAIR_X2, x2 = STAIR_X1
@@ -511,8 +517,8 @@ function Staircase() {
     // oak tread
     parts.push(
       <mesh key={`t${i}`} position={[xC, h - TREAD_T / 2, zMid]} castShadow receiveShadow>
-        <boxGeometry args={[STAIR.treadDepth + OVERHANG, TREAD_T, STAIR.width]} />
-        <meshStandardMaterial color={OAK} roughness={0.6} />
+        <primitive object={treads[i]} attach="geometry" />
+        <TrueColorMaterial map={oakTexture(TREAD.color)} fill={0.2} roughness={0.6} />
       </mesh>
     )
     // steel bracket joining spine to tread
@@ -602,16 +608,8 @@ function TieBeams() {
   ))
 }
 
-// Joist y-positions: from the front wall back to the stair (the stairwell
-// is left open — no joists over it), spaced JOIST.spacing.
-function joistYs() {
-  const b2 = BEAMS.find(b => b.id === 'B2')
-  const y0 = b2.y2 - JOIST.width / 2          // first joist flush with the front wall
-  const stop = STAIR_Y2 + JOIST.width / 2     // last joist clears the stair's south edge
-  const ys = []
-  for (let y = y0; y >= stop - 1e-6; y -= JOIST.spacing) ys.push(y)
-  return ys
-}
+// Joists in front of the stairs, front to back (the stairwell is left open).
+const joistYs = () => JOIST_YS.filter(y => y - JOIST.width / 2 >= STAIR_Y2).reverse()
 
 // Cross joists resting on top of beams B1 & B2, spanning x between them.
 function CrossJoists() {
@@ -654,6 +652,21 @@ function DrywallCeiling() {
       </mesh>
     )
   }
+  // end panel: from the glazing to the first joist
+  const firstEdge = ys[0] + JOIST.width / 2
+  panels.push(
+    <mesh key="front" position={[xMid, cy, (H_LEFT + firstEdge) / 2]} receiveShadow>
+      <boxGeometry args={[len, thick, H_LEFT - firstEdge]} />
+      <WhitePaint />
+    </mesh>
+  )
+  // closes the front wall up to the recessed ceiling
+  panels.push(
+    <mesh key="frontwall" position={[xMid, WALL_HEIGHT + 0.01, H_LEFT + 0.005]}>
+      <boxGeometry args={[len, 0.06, 0.016]} />
+      <WhitePaint />
+    </mesh>
+  )
   // end panel: from the last joist out to the start of the stairwell
   const lastEdge = ys[ys.length - 1] - JOIST.width / 2
   const wellY2 = UPSTAIRS.hall.y2                       // the stairwell is as wide as the hall
@@ -668,22 +681,33 @@ function DrywallCeiling() {
   return <group>{panels}</group>
 }
 
-// Bathroom joist y-positions (upper area, shifted 10cm back).
-function bathroomJoistYs() {
-  const ys = []
-  for (let y = STEP_Y - JOIST.width / 2 - 0.10; y >= JOIST.width / 2 - 1e-6; y -= JOIST.spacing) ys.push(y)
-  return ys
-}
+// Joists beside the bathroom, front to back.
+const bathroomJoistYs = () => JOIST_YS.filter(y => y + JOIST.width / 2 <= STEP_Y).reverse()
 
 // Joists over the bathroom (upper area): span from beam B1 to the
 // bathroom wall (inner vertical wall at x = W_TOP), one edge on the wall.
-// Center of the gap between these joists nearest to y.
-function bathroomBayNear(y) {
-  const ys = bathroomJoistYs()
-  return ys.slice(1).map((v, i) => (v + ys[i]) / 2)
-    .reduce((best, c) => Math.abs(c - y) < Math.abs(best - y) ? c : best)
-}
 
+// Hall floor beside the stairwell: the trimmer the stairs hang on, and the joists
+// that end on it.
+function HallJoists() {
+  const b1 = BEAMS.find(b => b.id === 'B1'), T = 0.10
+  const x1 = b1.x - JOIST.width / 2, x2 = STAIR_X1 - T - 0.002, cY = JOIST_BOTTOM + JOIST.height / 2
+  const south = joistYs().at(-1) - JOIST.width / 2
+  return (
+    <group>
+      <mesh position={[x2 + T / 2, cY, (STEP_Y + south) / 2]} castShadow receiveShadow>
+        <boxGeometry args={[T, JOIST.height, south - STEP_Y]} />
+        <meshStandardMaterial color={TIMBER} roughness={0.8} />
+      </mesh>
+      {JOIST_YS.filter(y => y > STEP_Y && y < STAIR_Y2).map(y => (
+        <mesh key={y} position={[(x1 + x2) / 2, cY, y]} castShadow receiveShadow>
+          <boxGeometry args={[x2 - x1, JOIST.height, JOIST.width]} />
+          <meshStandardMaterial color={TIMBER} roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
 function BathroomJoists() {
   const b1 = BEAMS.find(b => b.id === 'B1')
   const xMid = (b1.x + W_TOP) / 2
@@ -726,6 +750,9 @@ function BathroomDrywall() {
           <WhitePaint />
         </mesh>
       ))}
+      {/* closes the walls up to the recessed ceiling */}
+      <mesh position={[(x1 + W_TOP) / 2, WALL_HEIGHT + 0.01, -0.005]}><boxGeometry args={[W_TOP - x1, 0.06, 0.016]} /><WhitePaint /></mesh>
+      <mesh position={[W_TOP + 0.005, WALL_HEIGHT + 0.01, STEP_Y / 2]}><boxGeometry args={[0.016, 0.06, STEP_Y]} /><WhitePaint /></mesh>
     </group>
   )
 }
@@ -753,8 +780,7 @@ function StairLinkDrywall() {
     <group>
       {panel(xW, STAIR_X1, STAIR_Y1, UPSTAIRS.hall.y2, cyRecess, 'west')}        {/* alongside the stairwell */}
       {panel(xW, W_TOP, bathSouth, STEP_Y, cyRecess, 'step')}             {/* bathroom → inner step */}
-      {panel(xE, W_BOTTOM, UPSTAIRS.hall.y2, H_LEFT, cyFlush, 'east')}           {/* B2 → right wall (kitchen) */}
-      {panel(UPSTAIRS.x2, W_BOTTOM, STAIR_Y1, UPSTAIRS.hall.y2, cyRecess, 'foot')} {/* past the end of the stairwell */}
+      {panel(xE, W_BOTTOM, STEP_Y, H_LEFT, cyFlush, 'east')}           {/* B2 → right wall, over the door and kitchen */}
     </group>
   )
 }
@@ -809,27 +835,11 @@ function KitchenSpots({ on, showFixtures }) {
   )
 }
 
-// Nearest clear-bay center to y, so a pendant cord drops cleanly between
-// two cross joists rather than grazing one.
-function bayCenterNear(y) {
-  const ys = joistYs()
-  let best = y, bestD = Infinity
-  for (let i = 0; i < ys.length - 1; i++) {
-    const c = (ys[i] + ys[i + 1]) / 2
-    const d = Math.abs(c - y)
-    if (d < bestD) { bestD = d; best = c }
-  }
-  return best
-}
-
-// Matte-black cone pendant: canopy tucked up into the drywall bay, cord
-// dropping down BETWEEN two cross joists (cy is snapped to the nearest bay
-// center), warm bulb at the opening. Used for both the dining bar and the
+// Matte-black cone pendant: canopy up in the drywall bay between two cross joists,
+// or under the joist right above it (hangAt), warm bulb at the opening. Used for both the dining bar and the
 // coffee table. Light follows the `on` flag; coneBottom sets the drop.
-function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
-  const joistBottom = JOIST_BOTTOM                        // lowest point of the joists
-  const soffit = joistBottom + JOIST_REVEAL                       // drywall underside (recessed up in the bay)
-  const y = bay(cy)                                       // drop the cord between two joists
+function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
+  const { y, top: soffit } = hangAt(cy)                   // where the canopy sits
   const coneH = 0.23, coneR = 0.17
   const coneY = coneBottom + coneH / 2
   const coneTop = coneBottom + coneH
@@ -838,12 +848,10 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
   const BLACK = '#1f1f1f'
   return (
     <group>
-      {/* canopy up in the drywall bay between the joists */}
-      <mesh position={[cx, soffit + 0.01, y]}>
+      <mesh position={[cx, soffit - 0.008, y]}>
         <cylinderGeometry args={[0.055, 0.055, 0.02, 24]} />
         <meshStandardMaterial color={BLACK} roughness={0.4} metalness={0.6} />
       </mesh>
-      {/* cord dropping down from between the joists */}
       <mesh position={[cx, cordMid, y]}>
         <cylinderGeometry args={[0.006, 0.006, cordLen, 8]} />
         <meshStandardMaterial color={BLACK} roughness={0.5} />
@@ -978,7 +986,7 @@ function lampsNear(scene, ground, y, cy) {
 // Desktop: mouse-look (pointer lock) + WASD walk, ←/→ turn.
 // Touch: drag to look, a joystick drives the same input ref.
 function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
-  const { camera, gl, scene } = useThree()
+  const { camera, gl, scene, size } = useThree()
   const EYE = 1.65
   const SPEED = 2.4   // m/s
   const TURN = 1.8    // rad/s
@@ -988,6 +996,16 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
   const frames = useRef(0)
   const applyLook = () =>
     camera.quaternion.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'))
+
+  // Wide view indoors: about 104° across, within limits for very wide or upright screens.
+  useEffect(() => {
+    const { fov, near } = camera
+    const tall = 2 * Math.atan(Math.tan(52 * Math.PI / 180) * size.height / size.width) * 180 / Math.PI
+    camera.fov = Math.max(66, Math.min(88, tall))
+    camera.near = 0.05                     // walls close by stay whole at the edges
+    camera.updateProjectionMatrix()
+    return () => { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix() }
+  }, [camera, size.width, size.height])
 
   useEffect(() => {
     for (const k in inputRef.current) inputRef.current[k] = false   // clear stale held keys
@@ -1239,6 +1257,7 @@ export default function Cabin3D() {
             <TieBeams />
             <CrossJoists />
             <BathroomJoists />
+            <HallJoists />
             <Staircase />
             <StairRailing color={slat.color} />
             <Kitchen3D />
@@ -1284,7 +1303,7 @@ export default function Cabin3D() {
             </group>
           ))}
           <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
-          <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />
+          <JoistPendant on={nookOn} {...NOOK_LIGHT} />
           <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
                        gangs={[{ on: bathOn, toggle: toggleBath }]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}

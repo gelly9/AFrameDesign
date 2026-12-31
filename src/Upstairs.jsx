@@ -3,7 +3,7 @@ import Merged from './Merged'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM } from './cabinData.js'
+import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM, STUD_HEIGHT, WALL_HEIGHT, BEAMS, TREAD } from './cabinData.js'
 import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
 import { SocketPlate, SwitchPlate } from './WallPlates'
@@ -195,13 +195,19 @@ function Partition3D({ y, thick, doorW, opacity }) {
   )
 }
 
+const BEAM_TOP = STUD_HEIGHT + BEAMS[1].height
 const TRIM = 0.02   // thickness of the stairwell lining, set into the floor edge
 
 function UpFloor() {
   const geo = useMemo(() => {
     const rect = (C, x1, y1, x2, y2) => new C([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(p => new THREE.Vector2(...p)))
-    const s = rect(THREE.Shape, U.x1, Y1, U.x2, Y2)
-    s.holes.push(rect(THREE.Path, HALL_X2 - TRIM, U.hall.y1 - TRIM, U.x2 - 0.001, U.hall.y2 + TRIM))
+    const s = [                                  // open at the stairwell, right to the slope
+      rect(THREE.Shape, U.x1, Y1, U.x2, U.hall.y1 - TRIM), rect(THREE.Shape, U.x1, U.hall.y2 + TRIM, U.x2, Y2),
+      rect(THREE.Shape, U.x1, U.hall.y1 - TRIM, HALL_X2 - TRIM, U.hall.y2 + TRIM),
+      // the doorways reach a little past the top step: floor up to the hall walls there
+      rect(THREE.Shape, HALL_X2 - TRIM, U.hall.y1 - TRIM, DOOR_X1 + U.back.doorW, U.hall.y1),
+      rect(THREE.Shape, HALL_X2 - TRIM, U.hall.y2, DOOR_X1 + U.front.doorW, U.hall.y2 + TRIM),
+    ]
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false })
     g.rotateX(Math.PI / 2)                       // plan y → world z, thickness downward
     return g
@@ -323,20 +329,32 @@ function AirCon({ y, out }) {
 }
 
 // White lining of the floor build-up around the stairwell, its faces flush with
-// the hall walls above (and, on the back side, the step wall below).
+// the hall walls above (and, on the back side, the step wall below). At the foot of
+// the stairs the roof slope carries on down to the top of beam B2.
 function StairwellTrim() {
-  const h = UP_FLOOR - JOIST_BOTTOM, t = TRIM
-  const box = (x1, x2, y1, y2, key) => (
-    <mesh key={key} position={[(x1 + x2) / 2, -h / 2, (y1 + y2) / 2]}>
+  const b2 = BEAMS.find(b => b.id === 'B2')
+  const xb = b2.x - b2.width / 2 + 0.005
+  const slope = useMemo(() => {
+    const hb = BEAM_TOP - UP_FLOOR
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts([[U.x2, 0], [xb, hb], [xb + 0.02, hb], [U.x2 + 0.02, 0]])),
+      { depth: U.hall.y2 - U.hall.y1, bevelEnabled: false })
+    return g.translate(0, 0, U.hall.y1)
+  }, [])
+  const full = UP_FLOOR - JOIST_BOTTOM - 0.004, t = TRIM      // ends just above the joists' undersides
+  const nx = DOOR_X1 + U.back.doorW, sx = DOOR_X1 + U.front.doorW
+  const box = (x1, x2, y1, y2, key, h = full, top = 0) => (
+    <mesh key={key} receiveShadow position={[(x1 + x2) / 2, top - h / 2, (y1 + y2) / 2]}>
       <boxGeometry args={[x2 - x1, h, y2 - y1]} />
       <WhitePaint />
     </mesh>
   )
   return [
-    box(HALL_X2, U.x2, U.hall.y1 - t, U.hall.y1, 'n'),
-    box(HALL_X2, U.x2, U.hall.y2, U.hall.y2 + t, 's'),
-    box(HALL_X2 - t, HALL_X2, U.hall.y1, U.hall.y2, 'w'),
-    box(U.x2, U.x2 + t, U.hall.y1, U.hall.y2, 'e'),
+    box(HALL_X2, nx, U.hall.y1 - t, U.hall.y1, 'n0', UP_FLOOR - WALL_HEIGHT - 0.05, -0.05),   // under the doorway floors
+    box(HALL_X2, sx, U.hall.y2, U.hall.y2 + t, 's0', full - 0.05, -0.05),
+    box(nx, xb, U.hall.y1 - t, U.hall.y1, 'n', UP_FLOOR - WALL_HEIGHT),     // down to the top of the step wall
+    box(sx, xb, U.hall.y2, U.hall.y2 + t, 's'),
+    box(HALL_X2 - t, HALL_X2, U.hall.y1, U.hall.y2, 'w', full - TREAD.thick, -TREAD.thick),   // under the top tread, which meets the parquet
+    <mesh key="slope" receiveShadow geometry={slope}><WhitePaint side={THREE.DoubleSide} /></mesh>,
   ]
 }
 
@@ -477,7 +495,7 @@ function Scene({ roof }) {
       {Array.from({ length: 7 }, (_, i) => (
         <mesh key={i} position={[HALL_X2 + 0.1 + i * 0.2, -0.27 * (i + 1), zMid]} castShadow>
           <boxGeometry args={[0.25, 0.05, hallW - 0.16]} />
-          <meshStandardMaterial color="#c9a26a" roughness={0.6} />
+          <meshStandardMaterial color={TREAD.color} roughness={0.6} />
         </mesh>
       ))}
       {/* 1.80m figure in the front room */}

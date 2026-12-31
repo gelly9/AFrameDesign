@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { TrueColorMaterial } from './materials'
-import { STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, UP_FLOOR, UPSTAIRS, JOIST_BOTTOM, STAIR_RAIL as R } from './cabinData.js'
+import { STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, UP_FLOOR, JOIST_BOTTOM, JOIST, JOIST_YS, STAIR_Y2, STAIR_RAIL as R, TREAD } from './cabinData.js'
 
 const N = Math.round(STAIR.run / STAIR.treadDepth), RISE = UP_FLOOR / N
 const UP = new THREE.Vector3(0, 1, 0)
@@ -21,7 +21,7 @@ function Bar({ from, to, r, color, ...mat }) {
   )
 }
 
-const BLACK = '#1a1a1a', OAK = '#c9a26a'
+const BLACK = '#1a1a1a', OAK = TREAD.color
 
 // Painted slats on the open side (`color`, one of SLAT_OPTIONS), from the third tread up to a board at ceiling level. The
 // board also closes the gap between the stairs and the bedroom wall. On the other
@@ -33,7 +33,7 @@ export default function StairRailing({ color }) {
     .filter(x => x < R.startX && top - treadTop(x) > 0.1)
   const wallY = STAIR_Y1 + R.wallGap + R.r
   const [w0, w1] = [STAIR_X2 - 0.06, STAIR_X1 + 0.16]   // clear of the switch below and the door above
-  const [b0, b1] = [STAIR_X1, R.startX], [d0, d1] = [R.y - R.slat / 2 - 0.01, UPSTAIRS.hall.y2]
+  const [b0, b1] = [STAIR_X1, R.startX], [d0, d1] = [R.y - R.slat / 2 - 0.01, JOIST_YS.map(y => y - JOIST.width / 2).find(y => y >= STAIR_Y2)]   // up to the joist
   return (
     <group>
       {xs.map(x => (

@@ -220,8 +220,8 @@ export const KITCHEN_UPPER = {
 // 80 × 140 cm rectangle, long axis N-S (clears stud S1 to the east).
 // Two chairs on each long (E/W) side.
 export const DINING = {
-  cx: 4.70, cy: H_LEFT - 2.175,  // center; y lands in the drywall bay between
-                                 // the cross joists (5.905) so the pendant clears them
+  cx: 4.70, cy: H_LEFT - 2.175,  // center; the pendant hangs from the
+                                 // joist over it (5.885)
   w: 0.80, d: 1.40,              // table top: 0.80 wide (x) × 1.40 long (y)
   seats: 4,
   chair: 0.45,          // chair footprint (square)
@@ -233,7 +233,7 @@ export const DINING = {
 // pedestals, with round bar stools on one long side. Occupies the same
 // spot as DINING; the dining table stays defined but unused.
 export const BAR = {
-  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant (joist-bay center, y = 5.905)
+  cx: 4.70, cy: H_LEFT - 2.175,  // centered under the pendant
   w: 0.60,             // depth (x)
   d: 1.60,             // length (y)
   h: 1.05,             // bar height
@@ -343,12 +343,21 @@ export const JOIST_BOTTOM = 2.45
 // Drywall between the joists sits this far above their undersides (→ 2.52m).
 export const JOIST_REVEAL = 0.07
 
-// Cross joists resting on top of beams B1 & B2 (span x between them),
-// 20cm tall × 15cm wide, spaced 60cm along the depth (y).
+// Cross joists resting on beams B1 & B2, 20cm tall × 15cm wide. Evenly spaced through
+// the whole house: positions from site photos, scaled off post S1 and the beams (±2cm).
+// One sits right over S1; there is none at the front glazing.
 export const JOIST = {
-  spacing: 0.60,
+  spacing: 0.75,
+  first:   0.635,  // center of the one nearest the back wall
   width:   0.15,   // along y
   height:  0.20,   // vertical
+}
+export const JOIST_YS = Array.from({ length: Math.floor((H_LEFT - JOIST.first) / JOIST.spacing) + 1 },
+  (_, i) => JOIST.first + i * JOIST.spacing).filter(y => y + JOIST.width / 2 < H_LEFT)
+// Where a pendant wanted at y goes: between two joists, or centered on the one in its way.
+export const hangAt = y => {
+  const joist = JOIST_YS.find(j => Math.abs(j - y) < JOIST.width / 2 + 0.06)
+  return joist === undefined ? { y, top: JOIST_BOTTOM + JOIST_REVEAL } : { y: joist, top: JOIST_BOTTOM }
 }
 
 // ── Floor tiles ───────────────────────────────────────────────────
@@ -452,12 +461,14 @@ export const STAIR_RAIL = {
   slat: 0.04, header: 0.04,      // slat section; thickness of the board on top
   startX: STAIR_X2 - 2 * STAIR.treadDepth,   // the two lowest treads (up to 0.54m) stay open
 }
+// Stair treads and wall handrail: oak, stained a little darker.
+export const TREAD = { color: '#94683f', thick: 0.05, overhang: 0.05 }
 // Slat colors to compare in 3D, the first is the default. White was rejected.
 export const SLAT_OPTIONS = [
   { name: 'Black', color: '#1e1e1e' },     // window frames, stair stringer, lamps
   { name: 'Gray',  color: '#827e77' },     // warm, so it sits with the brown floor and oak
   { name: 'Olive', color: '#7c8559' },     // the kitchen's green
-  { name: 'Oak',   color: '#c9a26a' },     // the treads
+  { name: 'Oak',   color: TREAD.color },   // the treads
 ]
 // Bathroom light switch, outside the bathroom on the door's handle side. Both
 // measures given, to the center.

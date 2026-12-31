@@ -2,17 +2,15 @@ import { useState } from 'react'
 import FloorPlan from './FloorPlan'
 import Cabin3D from './Cabin3D'
 import Upstairs from './Upstairs'
-import BayConcepts from './BayConcepts'
 
 const TABS = [
   { id: 'plan', label: 'Floor Plan' },
   { id: '3d',   label: '3D View'    },
   { id: 'up',   label: 'Upstairs'   },
-  { id: 'bay',  label: 'Bay Ideas'  },
 ]
 
 export default function App() {
-  const [view, setView] = useState('plan')
+  const [view, setView] = useState('3d')
   return (
     <div style={{ minHeight: '100vh', background: '#eeeae4' }}>
       <nav style={{
@@ -46,7 +44,6 @@ export default function App() {
         {view === 'plan' && <FloorPlan />}
         {view === '3d'   && <Cabin3D />}
         {view === 'up'   && <Upstairs />}
-        {view === 'bay'  && <BayConcepts />}
       </div>
     </div>
   )
