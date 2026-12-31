@@ -911,12 +911,22 @@ function groundHeight(x, y, from) {
   return (STAIR_X2 - x) / STAIR.run * UP_FLOOR
 }
 
+// Where one walks on the stairs, between the wall and the railing. The same for both
+// floors' rules, which take over from each other halfway up: whatever one allows, the
+// other must too, or the walker is stuck there.
+const LANE = [STAIR_Y1 + BODY_R + 0.01, STAIR_RAIL.y - 0.16]
+// Beside the lane at either end of the railing: which way (y) leads into it, else 0.
+function towardLane(x, y) {
+  if (x < STAIR_X1 - 0.35 || x > STAIR_RAIL.startX + 0.45 || y < STAIR_Y1 || y > UPSTAIRS.hall.y2) return 0
+  return y < LANE[0] ? 1 : y > LANE[1] ? -1 : 0
+}
+
 // Walk collision upstairs: the hall and stairwell, the two rooms, and the two
 // doorways joining them.
 function walkClearUp(x, y) {
   const { back, hall, front, doorFrom, x1 } = UPSTAIRS
   const inHall = y >= hall.y1 + 0.075 && y <= hall.y2 - 0.075
-  if (inHall && onStair(x, y)) return true
+  if (onStair(x, y)) return y >= LANE[0] && y <= LANE[1]
   if (x > STAIR_X1 && inHall) return false
   if (upHeadroom(x) < 1.75) return false
   const inDoor = r => x >= x1 + doorFrom + 0.15 && x <= x1 + doorFrom + r.doorW - 0.15
@@ -1118,7 +1128,12 @@ function WalkControls({ cx, cy, inputRef, isTouch }) {
         camera.position.x = nx; camera.position.z = nz; ground.current = newG; return true
       }
       if (!step(v.x * delta, v.z * delta)) {              // slide along what is in the way
-        if (!step(v.x * delta, 0)) v.x = 0
+        if (!step(v.x * delta, 0)) {
+          // caught on the end of the railing or the wall beside the stairs: ease past it
+          const side = Math.abs(want.x) > SPEED * 0.3 ? towardLane(camera.position.x + cx, camera.position.z + cy) : 0
+          v.x = 0
+          if (side) v.z = side * SPEED * 0.4
+        }
         if (!step(0, v.z * delta)) v.z = 0
       }
     }
