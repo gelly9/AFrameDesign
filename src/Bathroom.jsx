@@ -3,9 +3,9 @@ import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import {
   W_TOP, WALL_THICK, WALL_HEIGHT, JOIST_BOTTOM, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG,
-  BATH as B, BATH_FIT as F, BATH_WINDOW as BW, BATH_DOOR_Y, BATHROOM_DOOR, FLOOR_OPTIONS,
+  BATH as B, BATH_FIT as F, BATH_WINDOW as BW, BATH_STUCCO, BATH_DOOR_Y, BATHROOM_DOOR, FLOOR_OPTIONS,
 } from './cabinData.js'
-import { floorTexture } from './floorTiles'
+import { floorTexture, stuccoTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import Merged from './Merged'
 
@@ -46,6 +46,8 @@ function Shell({ tile, opacity, onPick }) {
     s.holes.push(new THREE.Path([[wl, BW.sillHeight], [wr, BW.sillHeight], [wr, top], [wl, top]].map(p => new THREE.Vector2(...p))))
     return new THREE.ExtrudeGeometry(s, { depth: WALL_THICK, bevelEnabled: false })
   }, [])
+  const vanityWall = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(         // under the slope
+    [[B.x1, 0], [B.x2, 0], [B.x2, KNEE_WALL_HEIGHT], [FLAT_X2, JOIST_BOTTOM], [B.x1, JOIST_BOTTOM]].map(p => new THREE.Vector2(...p)))), [])
   const paint = <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={THREE.DoubleSide} />
   const T = 0.025, run = B.x2 - FLAT_X2, rise = JOIST_BOTTOM - KNEE_WALL_HEIGHT, ang = Math.atan2(rise, run)
   return (
@@ -53,6 +55,9 @@ function Shell({ tile, opacity, onPick }) {
       <mesh geometry={floor} rotation={[Math.PI / 2, 0, 0]} receiveShadow
             onClick={e => { e.stopPropagation(); onPick(e.point) }}>
         <TrueColorMaterial map={floorTexture(tile)} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={vanityWall} position={[0, 0, B.y2 - 0.004]} receiveShadow>
+        <TrueColorMaterial map={stuccoTexture(BATH_STUCCO)} fill={0.3} roughness={0.45} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={back} position={[0, 0, B.y1 - WALL_THICK]} castShadow receiveShadow>{paint}</mesh>
       <mesh position={[B.x2 + T / 2, KNEE_WALL_HEIGHT / 2 - 0.05, MID]} castShadow receiveShadow>
@@ -105,25 +110,25 @@ function Shower() {
   }), [])
   const tiles = <TrueColorMaterial map={floorTexture(TILE)} side={THREE.DoubleSide} />
   const black = <TrueColorMaterial color={BLACK} />
-  const cy = (S.y1 + S.y2) / 2
+  const hx = S.x1 + S.head
   return (
     <group>
       <mesh geometry={wall.back} position={[S.x1, 0, S.y1 + 0.006]} receiveShadow>{tiles}</mesh>
       <mesh geometry={wall.side} position={[S.x1 + 0.006, 0, S.y1]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>{tiles}</mesh>
       {/* flush tray with a channel drain */}
       <Box x1={S.x1} x2={S.x2} y1={S.y1} y2={S.y2} h1={0} h2={0.006}><TrueColorMaterial map={null} color="#9c8f7e" /></Box>
-      <Box x1={S.x1 + 0.10} x2={S.x1 + 0.17} y1={S.y1 + 0.1} y2={S.y2 - 0.1} h1={0.006} h2={0.009}>{black}</Box>
+      <Box x1={S.x1 + 0.1} x2={S.x2 - 0.1} y1={S.y1 + 0.10} y2={S.y1 + 0.17} h1={0.006} h2={0.009}>{black}</Box>
       {/* glass: beside the toilet, and the wet half of the front */}
       <Glass x1={S.x2 - 0.01} x2={S.x2} y1={S.y1} y2={S.y2} h2={2.05} />
       <Glass x1={S.x1} x2={S.x1 + S.glass} y1={S.y2 - 0.01} y2={S.y2} h2={2.05} />
       <Box x1={S.x2 - 0.016} x2={S.x2 + 0.006} y1={S.y1} y2={S.y2} h1={2.05} h2={2.075}>{black}</Box>
       <Box x1={S.x1} x2={S.x1 + S.glass} y1={S.y2 - 0.016} y2={S.y2 + 0.006} h1={2.05} h2={2.075}>{black}</Box>
       <Box x1={S.x1 + S.glass - 0.02} x2={S.x1 + S.glass} y1={S.y2 - 0.016} y2={S.y2 + 0.006} h2={2.05}>{black}</Box>
-      {/* rain shower */}
-      <Box x1={S.x1 + 0.03} x2={S.x1 + 0.05} y1={cy - 0.01} y2={cy + 0.01} h1={1.05} h2={2.16}>{black}</Box>
-      <Box x1={S.x1 + 0.03} x2={S.x1 + 0.42} y1={cy - 0.01} y2={cy + 0.01} h1={2.14} h2={2.16}>{black}</Box>
-      <mesh position={[S.x1 + 0.40, 2.115, cy]}><cylinderGeometry args={[0.125, 0.125, 0.015, 32]} />{black}</mesh>
-      <Box x1={S.x1 + 0.01} x2={S.x1 + 0.07} y1={cy - 0.14} y2={cy + 0.14} h1={1.03} h2={1.07} r={0.015}>{black}</Box>
+      {/* rain shower, on the window wall */}
+      <Box x1={hx - 0.01} x2={hx + 0.01} y1={S.y1 + 0.03} y2={S.y1 + 0.05} h1={1.05} h2={2.16}>{black}</Box>
+      <Box x1={hx - 0.01} x2={hx + 0.01} y1={S.y1 + 0.03} y2={S.y1 + 0.42} h1={2.14} h2={2.16}>{black}</Box>
+      <mesh position={[hx, 2.115, S.y1 + 0.40]}><cylinderGeometry args={[0.125, 0.125, 0.015, 32]} />{black}</mesh>
+      <Box x1={hx - 0.14} x2={hx + 0.14} y1={S.y1 + 0.01} y2={S.y1 + 0.07} h1={1.03} h2={1.07} r={0.015}>{black}</Box>
     </group>
   )
 }

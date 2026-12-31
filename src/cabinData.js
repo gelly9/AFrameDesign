@@ -474,7 +474,7 @@ export const BATH_DOOR_Y = [BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR
 // Fittings (PROPOSAL; the plumbing is not known): shower and toilet on the back
 // wall, vanity opposite, all where one can stand upright.
 export const BATH_FIT = {
-  shower: { x1: BATH.x1, x2: BATH.x1 + 1.10, y1: 0, y2: 0.90, glass: 0.55 },   // glass along the front, rest open
+  shower: { x1: BATH.x1, x2: BATH.x1 + 1.10, y1: 0, y2: FLOOR_TILE.l, glass: 0.55, head: 0.50 },   // front on the first tile joint (1.20); glass along the front, rest open; mixer and head on the window wall, `head` from the corner
   wc:     { cx: 4.95, w: 0.36, l: 0.54, box: 0.15, boxH: 1.15, boxW: 0.70 },     // wall-hung, on a boxed-in cistern, under the window
   vanity: { x1: 4.50, x2: 5.40, d: 0.46, h: 0.80 },
   mirror: { d: 0.70, h: 1.55 },
@@ -482,6 +482,8 @@ export const BATH_FIT = {
 // Window over the toilet, in the back wall. Width given; height, sill and position from a
 // photo of the back, scaled off the beams (±3cm) — not measured.
 export const BATH_WINDOW = { cx: BATH_FIT.wc.cx, width: 0.70, height: 1.00, sillHeight: 1.29, recess: WINDOW_RECESS }
+// Pearl stucco (stucco di perla) on the vanity wall, colors from the user's picture.
+export const BATH_STUCCO = { color: '#c6cac6', dark: '#a3aba7', light: '#e4e3de' }
 export const BATH_LIGHT = { x: 4.60, y: 1.55 }
 // The hall switch's two-way pair at the foot of the stairs, on the step wall, just in front of
 // the first tread. Height given; x read off a screenshot.

@@ -21,8 +21,10 @@ export default function BathroomPlan({ px, py, scale }) {
       {box(S.x1, S.y1, S.x2, S.y2, '#d5dfe1')}
       <line x1={px(S.x1)} y1={py(S.y2)} x2={px(S.x1 + S.glass)} y2={py(S.y2)} stroke="#3a7ca5" strokeWidth={3} />
       <line x1={px(S.x2)} y1={py(S.y1)} x2={px(S.x2)} y2={py(S.y2)} stroke="#3a7ca5" strokeWidth={3} />
-      {label((S.x1 + S.x2) / 2, (S.y1 + S.y2) / 2, 'SHOWER')}
-      {label((S.x1 + S.x2) / 2, (S.y1 + S.y2) / 2 + 0.13, `${(S.x2 - S.x1).toFixed(2)} × ${(S.y2 - S.y1).toFixed(2)}`)}
+      <line x1={px(S.x1 + S.head)} y1={py(S.y1)} x2={px(S.x1 + S.head)} y2={py(S.y1 + 0.28)} stroke={LINE} strokeWidth={2} />
+      <circle cx={px(S.x1 + S.head)} cy={py(S.y1 + 0.28)} r={0.11 * scale} fill="#fff" stroke={LINE} strokeWidth={1} />
+      {label((S.x1 + S.x2) / 2, S.y1 + 0.60, 'SHOWER')}
+      {label((S.x1 + S.x2) / 2, S.y1 + 0.73, `${(S.x2 - S.x1).toFixed(2)} × ${(S.y2 - S.y1).toFixed(2)}`)}
       {box(wc.cx - wc.boxW / 2, B.y1, wc.cx + wc.boxW / 2, y0, '#c9bfae')}
       <path d={`M ${px(wc.cx) - r} ${py(y0)} h ${2 * r} V ${py(y0 + wc.l) - r} a ${r} ${r} 0 0 1 ${-2 * r} 0 Z`} fill="#fff" stroke={LINE} strokeWidth={1} />
       {label(wc.cx, y0 + 0.28, 'WC')}

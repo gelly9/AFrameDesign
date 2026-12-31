@@ -176,3 +176,44 @@ export function beaverTailTexture(t) {
   tex.anisotropy = 16
   return (cache.beaver = tex)
 }
+
+// Pearl stucco: pale clouds worked over each other with a trowel. One repeat is 3.4 m,
+// wider than the wall, so it never shows twice.
+export function stuccoTexture(c) {
+  if (cache.stucco) return cache.stucco
+  const S = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = S
+  const g = canvas.getContext('2d'), rand = rng(11)
+  const rgb = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}` }
+  const dark = rgb(c.dark), light = rgb(c.light)
+  g.fillStyle = c.color
+  g.fillRect(0, 0, S, S)
+  const patch = (R, squash, tone, alpha) => {
+    g.save()
+    g.translate(rand() * S, rand() * S); g.rotate((rand() - 0.5) * 1.6); g.scale(1, squash)
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, R)
+    grad.addColorStop(0, `rgba(${tone},${alpha})`); grad.addColorStop(0.55, `rgba(${tone},${alpha * 0.6})`); grad.addColorStop(1, `rgba(${tone},0)`)
+    g.fillStyle = grad
+    g.fillRect(-R, -R, 2 * R, 2 * R)
+    g.restore()
+  }
+  for (let i = 0; i < 70; i++) patch(250 + rand() * 450, 0.4 + rand() * 0.4, rand() < 0.5 ? dark : light, 0.22)
+  for (let i = 0; i < 420; i++) patch(40 + rand() * 150, 0.2 + rand() * 0.5, rand() < 0.5 ? dark : light, 0.13)
+  // trowel marks: short soft arcs, a light edge beside a dark one
+  g.lineCap = 'round'
+  for (let i = 0; i < 260; i++) {
+    const x = rand() * S, y = rand() * S, R = 60 + rand() * 260, a = rand() * 6.3, b = a + 0.15 + rand() * 0.5
+    for (const [tone, d] of [[light, 0], [dark, 2.5]]) {
+      g.strokeStyle = `rgba(${tone},${0.10 + rand() * 0.16})`
+      g.lineWidth = 1 + rand() * 2.5
+      g.beginPath(); g.arc(x, y + d, R, a, b); g.stroke()
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / 3.4, 1 / 3.4)
+  tex.anisotropy = 8
+  return (cache.stucco = tex)
+}
