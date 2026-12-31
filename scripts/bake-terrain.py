@@ -3,7 +3,7 @@
   python3 scripts/bake-terrain.py LATITUDE LONGITUDE SHEETS_DIR      (needs Pillow)
 
 The exact place is an argument on purpose: this repository is public. SHEETS_DIR holds
-N46E024.hgt and N46E025.hgt (SRTM, elevation-tiles-prod/skadi on AWS, unzipped) and
+glo24.tif and glo25.tif (Copernicus GLO-30, sheets N46 E024 and E025, AWS copernicus-dem-30m) and
 wc.tif (ESA WorldCover 2021 v200, sheet N45E024).
 """
 import os,sys,math,array,random,struct,zlib
@@ -31,18 +31,43 @@ from multiprocessing import Pool
 from PIL import Image
 KY=111170;KX=111320*math.cos(math.radians(LA));AX=342  # compass direction of world +x
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','assets','')
-T={}
-for lo in(24,25):
-    a=array.array('h');a.frombytes(open(D+f'N46E0{lo}.hgt','rb').read());a.byteswap();T[lo]=a
+class Glo:
+    def __init__(s,lo):
+        s.f=open(D+f'glo{lo}.tif','rb');b=s.f.read(8);assert b[:4]==b'II*\0'
+        s.f.seek(struct.unpack('<I',b[4:])[0]);n=struct.unpack('<H',s.f.read(2))[0];e=s.f.read(12*n);t={}
+        for i in range(n):
+            tag,ty,c=struct.unpack('<HHI',e[12*i:12*i+8]);v=e[12*i+8:12*i+12];q={3:('H',2),4:('I',4),12:('d',8)}.get(ty)
+            if not q:continue
+            if q[1]*c>4:
+                s.f.seek(struct.unpack('<I',v)[0]);v=s.f.read(q[1]*c)
+            t[tag]=struct.unpack('<%d%s'%(c,q[0]),v[:q[1]*c])
+        s.t=t;s.W,s.H=t[256][0],t[257][0];s.tw,s.th=t[322][0],t[323][0];s.nx=(s.W+s.tw-1)//s.tw;s.c={}
+    def tile(s,k):
+        if k not in s.c:
+            s.f.seek(s.t[324][k]);r=bytearray(zlib.decompress(s.f.read(s.t[325][k])));w=s.tw;p=s.t.get(317,(1,))[0];out=array.array('f')
+            for y in range(s.th):
+                row=r[y*w*4:(y+1)*w*4]
+                if p==3:
+                    a=0
+                    for i in range(len(row)):a=(a+row[i])&255;row[i]=a
+                    z=bytearray(w*4);z[3::4]=row[0:w];z[2::4]=row[w:2*w];z[1::4]=row[2*w:3*w];z[0::4]=row[3*w:];row=z
+                out.frombytes(bytes(row))
+            s.c[k]=out
+        return s.c[k]
+    def px(s,i,j):
+        i=min(max(i,0),s.H-1);j=min(max(j,0),s.W-1);return s.tile((i//s.th)*s.nx+j//s.tw)[(i%s.th)*s.tw+j%s.tw]
+G={}
 def H(lat,lon):
-    lat=min(46.9999,max(46.0001,lat));lo=24 if lon<25 else 25;a=T[lo];r=(47-lat)*3600;c=(lon-lo)*3600
-    i=min(int(r),3599);j=min(int(c),3599);f=r-i;g=c-j;k=i*3601+j
-    return (a[k]*(1-f)+a[k+3601]*f)*(1-g)+(a[k+1]*(1-f)+a[k+3602]*f)*g
+    lat=min(46.9999,max(46.0001,lat))
+    lo=24 if lon<25 else 25
+    if lo not in G:G[lo]=Glo(lo)
+    g=G[lo];r=(47-lat)*g.H-0.0;c=(lon-lo)*g.W;i=int(r);j=int(c);f=r-i;q=c-j      # pixel centers lie on whole arc-seconds
+    return (g.px(i,j)*(1-f)+g.px(i+1,j)*f)*(1-q)+(g.px(i,j+1)*(1-f)+g.px(i+1,j+1)*f)*q
 def geo(x,z):
     r=math.hypot(x,z);t=math.atan2(z,x)+math.radians(AX)
     return LA+r*math.cos(t)/KY,LO+r*math.sin(t)/KX
 def soft(x,z):
-    r=math.hypot(x,z);w=25 if r<500 else 0
+    r=math.hypot(x,z);w=12 if r<500 else 0
     if not w:return H(*geo(x,z))
     return sum(H(*geo(x+a*w,z+b*w)) for a in(-1,0,1) for b in(-1,0,1))/9
 N,M,R0,R1=480,150,12.,30000.
@@ -59,7 +84,9 @@ def rows(j):
     for i in range(W):
         t=2*math.pi*(i+.5)/W;x=r*math.cos(t);z=r*math.sin(t)
         s=14;dx=(noise(x/s,z/s)-.5)*16;dz=(noise(x/s+40,z/s+9)-.5)*16
-        c=w.at(*geo(x+dx,z+dz));q=COL.get(c,COL[30])
+        c=w.at(*geo(x+dx,z+dz))
+        if c in(10,50) and r<(450 if c==10 else 330) and 78<(math.degrees(t)+AX)%360<137:c=30
+        q=COL.get(c,COL[30])
         v=noise(i/2.6,j/1.9);u=noise(i/17+5,j/11);b=noise(x/90+3,z/90)
         k=(.72+.5*v+.06*u) if c==10 else (.90+.10*v+.10*u+.06*(b-.5))
         if c==50:
@@ -83,6 +110,9 @@ if __name__=='__main__':
             x=a*st;z=b*st;r=math.hypot(x,z)
             if r<45 or r>2400:continue
             c=w.at(*geo(x,z));x+=rnd.uniform(-4,4);z+=rnd.uniform(-4,4)
+            # cleared since: open towards the town on a photo of 2025 (compass 78 to 137)
+            if c==10 and r<450 and 78<(math.degrees(math.atan2(z,x))+AX)%360<137:continue
+            if c==50 and r<330:continue                    # placed by hand from the photo, see Terrain.jsx
             if c==10 and r<750 and (r<450 or rnd.random()<.6): trees.extend((int(x*10),int(z*10)))
             if c==50 and rnd.random()<.28: houses.extend((int(x*10),int(z*10)))
     print('h0',round(h0,1),'range',min(hs)/10,max(hs)/10,'trees',len(trees)//2,'houses',len(houses)//2)

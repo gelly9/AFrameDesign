@@ -8,15 +8,33 @@ import dataUrl from './assets/terrain.bin?url'
 import mapUrl from './assets/terrain.jpg'
 
 // The real land around the house out to 30 km, turned to the house's own axes (world
-// coords, house at the origin): heights from the public SRTM sheets (30 m grid), forest,
+// coords, house at the origin): heights from the public Copernicus sheets (30 m grid), forest,
 // meadow and town from ESA WorldCover (10 m). Trees and houses stand where the map has
 // forest and buildings; their own shapes are made up.
 // Heights are stored in rings: N directions × M distances, evenly in log distance.
+// The nearest neighbors, from two photos taken about 20 m behind the house before it was built
+// (directions by the skyline, about ±2°; distances ±15%).
+const NEIGHBORS = [
+  { at: [-74, 70], turn: 5.51, w: 12, d: 9, h: 4.6, roof: 4.6, walls: '#d9a64e', tiles: '#a83c28' },   // red roof, ochre walls
+  { at: [-30, 116], turn: 5.97, w: 14, d: 11, h: 3, roof: 3.2, walls: '#e3cf86', tiles: '#5a4238' },   // brown roof
+  { at: [-61, 84], turn: 5.66, w: 12, d: 5, h: 2.4, roof: 1.8, walls: '#a86a50', tiles: '#94523c' },   // low outbuilding
+  { at: [-56, 74], turn: 5.65, w: 5, d: 4, h: 2.2, roof: 1.4, walls: '#8f3d30', tiles: '#b0402e' },   // red pavilion
+  { at: [-77, 181], turn: 5.86, w: 10, d: 9, h: 3.4, roof: 4, walls: '#c9a27c', tiles: '#8f4a35' },
+  { at: [-31, 216], turn: 6.09, w: 10, d: 9, h: 3.4, roof: 3.6, walls: '#d8b48c', tiles: '#a0503a' },
+  { at: [-45, 223], turn: 6.05, w: 14, d: 9, h: 5, roof: 0.5, walls: '#e9e7e2', tiles: '#c9c7c2' },   // flat white
+  { at: [-143, 112], turn: 5.41, w: 12, d: 9, h: 3, roof: 4, walls: '#c9a98a', tiles: '#9c4a34' },
+  { at: [-164, 109], turn: 5.34, w: 8, d: 8, h: 4, roof: 3.5, walls: '#e8e2d6', tiles: '#a0503a' },
+]
+// The three power poles beside the road with one cable along them: the first is on the satellite
+// picture and both photos, the other two on one photo.
+const POLES = [[-5.9, 28], [-55.5, 45.3], [-99.3, 53.6]]
+const POLE_TOP = 8, SAG = 0.9
+
 const TAU = 2 * Math.PI, MAP_R0 = 60                  // the picture starts at 60 m
-const NEAR = 21                                        // rings drawn as grass (to ~36 m); beyond, the picture
+const NEAR = 21                                        // rings drawn as grass (to ~75 m); beyond, the picture
 
 // The ground is level around the house and takes up the real slope from here on.
-const level = r => { const t = Math.min(1, Math.max(0, (r - 13) / 32)); return t * t * (3 - 2 * t) }
+const level = r => { const t = Math.min(1, Math.max(0, (r - 9) / 14)); return t * t * (3 - 2 * t) }
 
 function read(buffer) {
   const [N, M, R0, R1, trees, houses] = new Uint16Array(buffer, 0, 6)
@@ -77,6 +95,38 @@ function ragged(g) {
   return g
 }
 
+// Saddle roof over a unit box: ridge along x, 1 high, standing on y = 1 (or 0).
+function gable(y = 1) {
+  const s = new THREE.Shape([[-0.56, 0], [0.56, 0], [0, 0.85]].map(p => new THREE.Vector2(...p)))
+  return new THREE.ExtrudeGeometry(s, { depth: 1.08, bevelEnabled: false }).translate(0, y, -0.54).rotateY(Math.PI / 2)
+}
+
+function Neighbors({ at }) {
+  const roofShape = useMemo(() => gable(0), [])
+  const cables = useMemo(() => POLES.slice(1).map((b, i) => {
+    const a = POLES[i], ya = at(...a) + POLE_TOP - 0.25, yb = at(...b) + POLE_TOP - 0.25
+    const points = Array.from({ length: 17 }, (_, k) => {
+      const t = k / 16
+      return new THREE.Vector3(a[0] + (b[0] - a[0]) * t, ya + (yb - ya) * t - SAG * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t)
+    })
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, 0.035, 5)
+  }), [at])
+  return (
+    <>
+      {NEIGHBORS.map(n => (
+        <group key={n.at.join()} position={[n.at[0], at(...n.at), n.at[1]]} rotation={[0, n.turn, 0]}>
+          <mesh position={[0, n.h / 2 - 1, 0]} raycast={() => null}><boxGeometry args={[n.w, n.h + 2, n.d]} /><TrueColorMaterial color={n.walls} fill={0.2} roughness={1} /></mesh>
+          <mesh geometry={roofShape} position={[0, n.h, 0]} scale={[n.w, n.roof / 0.85, n.d]} raycast={() => null}><TrueColorMaterial color={n.tiles} fill={0.2} roughness={1} /></mesh>
+        </group>
+      ))}
+      {cables.map((g, i) => <mesh key={i} geometry={g} raycast={() => null}><meshBasicMaterial color="#26272a" /></mesh>)}
+      {POLES.map(p => (
+        <mesh key={p.join()} position={[p[0], at(...p) + POLE_TOP / 2 - 0.3, p[1]]} raycast={() => null}><boxGeometry args={[0.28, POLE_TOP + 0.6, 0.28]} /><TrueColorMaterial color="#b9b5ac" fill={0.2} roughness={1} /></mesh>
+      ))}
+    </>
+  )
+}
+
 function Many({ geometry, at, list, children, place }) {
   const ref = useRef()
   useLayoutEffect(() => {
@@ -100,7 +150,7 @@ const tree = (o, rand, c) => {
   c.setRGB(0.8 + rand(5) * 0.4, 0.85 + rand(6) * 0.3, 0.8 + rand(7) * 0.3)
 }
 const house = (o, rand, c) => {
-  o.scale.set(8 + rand(1) * 6, 4 + rand(2) * 3, 7 + rand(3) * 3); o.rotation.y = rand(4) * 3.14
+  o.scale.set(9 + rand(1) * 5, 3 + rand(2) * 3, 7 + rand(3) * 3); o.rotation.y = rand(4) * 3.14
   c.setScalar(0.8 + rand(5) * 0.2)
 }
 const roof = (o, rand, c) => {
@@ -143,6 +193,12 @@ function TownLights({ terrain }) {
   )
 }
 
+// The blocks of flats in the middle of the town: four floors, flat roofs.
+const block = (o, rand, c) => {
+  o.scale.set(28 + rand(1) * 22, 12, 11); o.rotation.y = 0.5 + (rand(2) < 0.3 ? 1.57 : 0)
+  c.setScalar(0.85 + rand(3) * 0.15)
+}
+
 export default function Terrain({ terrain, night }) {
   const { near, far } = useMemo(() => {
     const { R0, R1, M, step } = terrain
@@ -152,6 +208,8 @@ export default function Terrain({ terrain, night }) {
     outer[outer.length - 1] = R1
     return { near: rings(terrain, inner, false), far: rings(terrain, outer, true) }
   }, [terrain])
+  // every 40th house of the flat part
+  const blocks = useMemo(() => terrain.houses.filter(([x, z], i) => i % 40 === 0 && Math.hypot(x, z) > 850 && Math.hypot(x, z) < 1700 && terrain.at(x, z) < -58), [terrain])
   const map = useMemo(() => {
     const t = new THREE.TextureLoader().load(mapUrl)
     t.colorSpace = THREE.SRGBColorSpace
@@ -162,8 +220,9 @@ export default function Terrain({ terrain, night }) {
   const shapes = useMemo(() => ({
     tree: mergeGeometries([[0, 4.6, 0, 3.6], [1.6, 7.2, 0.6, 2.7], [-1.3, 6.6, -1.0, 2.6]].map(([x, y, z, s]) =>
       ragged(new THREE.IcosahedronGeometry(s, 1)).translate(x, y, z))),
-    walls: new THREE.BoxGeometry(1, 1.6, 1).translate(0, 0.2, 0),
-    roof: new THREE.CylinderGeometry(0.02, 0.78, 0.7, 4, 1).rotateY(Math.PI / 4).translate(0, 1.33, 0),
+    walls: new THREE.BoxGeometry(1, 1.6, 1).translate(0, 0.2, 0),        // some of it below ground
+    roof: gable(),
+    block: new THREE.BoxGeometry(1, 1.2, 1).translate(0, 0.4, 0),
   }), [])
   return (
     <>
@@ -171,6 +230,8 @@ export default function Terrain({ terrain, night }) {
       <mesh geometry={near} receiveShadow raycast={() => null}><TrueColorMaterial map={grassTexture()} fill={0.25} roughness={1} /></mesh>
       <mesh geometry={far} raycast={() => null}><TrueColorMaterial map={map} fill={0.25} roughness={1} /></mesh>
       <Many geometry={shapes.tree} at={terrain.at} list={terrain.trees} place={tree}><TrueColorMaterial color="#42592f" fill={0.15} roughness={1} /></Many>
+      <Neighbors at={terrain.at} />
+      <Many geometry={shapes.block} at={terrain.at} list={blocks} place={block}><TrueColorMaterial color="#e6e0d4" fill={0.2} roughness={1} /></Many>
       <Many geometry={shapes.walls} at={terrain.at} list={terrain.houses} place={house}><TrueColorMaterial color="#d8d0c0" fill={0.2} roughness={1} /></Many>
       <Many geometry={shapes.roof} at={terrain.at} list={terrain.houses} place={roof}><TrueColorMaterial color="#ffffff" fill={0.05} roughness={1} /></Many>
     </>

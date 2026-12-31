@@ -56,8 +56,7 @@ function Sky({ look, night }) {
 
 // Shapes lying on the land, from plan points; texture in meters.
 const CX = W_BOTTOM / 2, CY = H_LEFT / 2
-// Draped: strips of small squares inside the outline would be heavy, so it is cut into a
-// fan of rings around its middle, or, for the road, crosswise.
+// Draped: road and yard are cut crosswise into strips that follow the ground.
 function drape(rows, at, lift) {
   const pos = [], uv = [], index = [], n = rows[0].length
   rows.forEach((row, j) => row.forEach(([x, y], i) => {
@@ -69,15 +68,16 @@ function drape(rows, at, lift) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(index); g.computeVertexNormals()
-  const nrm = g.attributes.normal                          // always facing up
-  for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i))
+  if (g.attributes.normal.getY(n + 1) < 0) {               // wound the other way round: turn it face up
+    g.index.array.reverse(); g.computeVertexNormals()
+  }
   return g
 }
 
 // Open meadow with the road, the gravel yard and the one big tree, as on the satellite picture.
 function Site({ at }) {
   const { road, yard } = useMemo(() => {
-    const line = new THREE.CatmullRomCurve3(PLACE.road.map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(90)
+    const line = new THREE.CatmullRomCurve3(PLACE.road.map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(150)
     const side = s => line.map((p, i) => {
       const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y)
       const w = s * (PLACE.roadW / 2 + 0.18 * Math.sin(i * 1.7 + s) + 0.10 * Math.sin(i * 4.1))
@@ -85,11 +85,10 @@ function Site({ at }) {
     })
     const soft = new THREE.CatmullRomCurve3(PLACE.yard.map(([x, y]) => new THREE.Vector3(x, y, 0)), true).getSpacedPoints(60).map(p => [p.x, p.y])
     const [l, rgt] = [side(1), side(-1)], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-    const mid = soft.reduce((m, p) => [m[0] + p[0] / soft.length, m[1] + p[1] / soft.length], [0, 0])
     const range = n => Array.from({ length: n + 1 }, (_, i) => i / n)
     return {
       road: drape(l.map((p, i) => range(4).map(t => mix(p, rgt[i], t))), at, 0.07),
-      yard: drape(range(8).map(t => soft.map(p => mix(mid, p, t))), at, 0.10),
+      yard: drape(range(30).map((_, i) => range(8).map(t => mix(soft[i], soft[60 - i], t))), at, 0.10),
     }
   }, [at])
   const leaves = useMemo(() => {
@@ -100,7 +99,7 @@ function Site({ at }) {
       return new THREE.IcosahedronGeometry(1.1 + rand() * 0.7, 2).translate(Math.cos(t) * r * (1.1 - h * 0.5), 3.4 + h * 4, Math.sin(t) * r * (1.1 - h * 0.5))
     }))
   }, [])
-  const gravel = <TrueColorMaterial map={gravelTexture()} fill={0.25} roughness={1} side={THREE.DoubleSide} />
+  const gravel = <TrueColorMaterial map={gravelTexture()} fill={0.25} roughness={1} />
   const quiet = { raycast: () => null }
   return (
     <>
