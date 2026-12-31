@@ -3,7 +3,7 @@ import Merged from './Merged'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM, STUD_HEIGHT, WALL_HEIGHT, BEAMS, TREAD } from './cabinData.js'
+import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, UP_PARQUET, UP_BED as BED, UP_DOOR as DOOR, UP_SOCKET as SOCK, UP_SWITCH as SWITCH, UP_LIGHT as LIGHT, JOIST_BOTTOM, STUD_HEIGHT, WALL_HEIGHT, BEAMS, TREAD, STAIR, STAIR_X1, STAIR_Y2, STAIR_RAIL } from './cabinData.js'
 import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
 import { SocketPlate, SwitchPlate } from './WallPlates'
@@ -57,7 +57,7 @@ function Plan() {
   const W = U.width * S, H = LEN * S
   const treads = []
   for (let x = HALL_X2 + 0.2; x < U.x2; x += 0.2)
-    treads.push(<line key={x} x1={px(x)} y1={py(U.hall.y1)} x2={px(x)} y2={py(U.hall.y2)} stroke="#8b7a63" />)
+    treads.push(<line key={x} x1={px(x)} y1={py(U.hall.y1)} x2={px(x)} y2={py(STAIR_Y2)} stroke="#8b7a63" />)
   const cx = px(RIDGE_X)
   const Room = ({ r, name, dy }) => (          // dy keeps the name clear of the light symbol
     <text x={cx} y={py((r.y1 + r.y2) / 2) + dy} textAnchor="middle" fontSize={15} fontWeight={700} fill="#1a1a2e">
@@ -114,7 +114,7 @@ function Plan() {
         <line key={x} x1={px(x)} y1={py(Y1)} x2={px(x)} y2={py(Y2)} stroke="#b58a52" strokeDasharray="6 4" />
       ))}
       {/* stairwell */}
-      <rect x={px(HALL_X2)} y={py(U.hall.y1)} width={(U.x2 - HALL_X2) * S} height={(U.hall.y2 - U.hall.y1) * S} fill="#ddd3c1" stroke="#8b7a63" />
+      <rect x={px(HALL_X2)} y={py(U.hall.y1)} width={(U.x2 - HALL_X2) * S} height={(STAIR_Y2 - U.hall.y1) * S} fill="#ddd3c1" stroke="#8b7a63" />
       {treads}
       <text x={(px(HALL_X2) + px(U.x2)) / 2} y={py((U.hall.y1 + U.hall.y2) / 2) + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="#6b5a43">← STAIRS</text>
       <text x={px(U.x1 + 0.55)} y={py((U.hall.y1 + U.hall.y2) / 2) + 14} textAnchor="middle" fontSize={13} fontWeight={700} fill="#1a1a2e">HALL</text>
@@ -196,6 +196,9 @@ function Partition3D({ y, thick, doorW, opacity }) {
 }
 
 const BEAM_TOP = STUD_HEIGHT + BEAMS[1].height
+// The stairs are narrower than the hall: the floor runs on beside them as a ledge, out
+// to the slats, but behind the top tread, which lies level with it.
+const LEDGE = { x: STAIR_X1 + STAIR.treadDepth + TREAD.overhang / 2, y: STAIR_RAIL.y - STAIR_RAIL.slat / 2 - 0.01 }
 const TRIM = 0.02   // thickness of the stairwell lining, set into the floor edge
 
 function UpFloor() {
@@ -207,6 +210,9 @@ function UpFloor() {
       // the doorways reach a little past the top step: floor up to the hall walls there
       rect(THREE.Shape, HALL_X2 - TRIM, U.hall.y1 - TRIM, DOOR_X1 + U.back.doorW, U.hall.y1),
       rect(THREE.Shape, HALL_X2 - TRIM, U.hall.y2, DOOR_X1 + U.front.doorW, U.hall.y2 + TRIM),
+      // the ledge beside the stairs
+      new THREE.Shape([[HALL_X2 - TRIM, U.hall.y2], [HALL_X2 - TRIM, STAIR_Y2], [LEDGE.x, STAIR_Y2], [LEDGE.x, LEDGE.y],
+        [U.x2, LEDGE.y], [U.x2, U.hall.y2]].map(p => new THREE.Vector2(...p))),
     ]
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false })
     g.rotateX(Math.PI / 2)                       // plan y → world z, thickness downward
@@ -340,6 +346,14 @@ function StairwellTrim() {
       { depth: U.hall.y2 - U.hall.y1, bevelEnabled: false })
     return g.translate(0, 0, U.hall.y1)
   }, [])
+  // white edge of the ledge under its parquet, down to the board over the slats
+  const ledge = useMemo(() => {
+    const hb = BEAM_TOP - UP_FLOOR, low = JOIST_BOTTOM + STAIR_RAIL.header - UP_FLOOR
+    const at = h => U.x2 + (xb - U.x2) * h / hb                  // the slope at height h
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts([[LEDGE.x, -0.05], [at(-0.05), -0.05], [at(low), low], [LEDGE.x, low]])),
+      { depth: U.hall.y2 - LEDGE.y, bevelEnabled: false })
+    return g.translate(0, 0, LEDGE.y)
+  }, [])
   const full = UP_FLOOR - JOIST_BOTTOM - 0.004, t = TRIM      // ends just above the joists' undersides
   const nx = DOOR_X1 + U.back.doorW, sx = DOOR_X1 + U.front.doorW
   const box = (x1, x2, y1, y2, key, h = full, top = 0) => (
@@ -354,6 +368,8 @@ function StairwellTrim() {
     box(nx, xb, U.hall.y1 - t, U.hall.y1, 'n', UP_FLOOR - WALL_HEIGHT),     // down to the top of the step wall
     box(sx, xb, U.hall.y2, U.hall.y2 + t, 's'),
     box(HALL_X2 - t, HALL_X2, U.hall.y1, U.hall.y2, 'w', full - TREAD.thick, -TREAD.thick),   // under the top tread, which meets the parquet
+    box(HALL_X2, LEDGE.x, STAIR_Y2, U.hall.y2, 'l0', full - 0.05 - STAIR_RAIL.header, -0.05),
+    <mesh key="ledge" receiveShadow geometry={ledge}><WhitePaint /></mesh>,
     <mesh key="slope" receiveShadow geometry={slope}><WhitePaint side={THREE.DoubleSide} /></mesh>,
   ]
 }
