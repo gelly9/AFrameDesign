@@ -492,7 +492,7 @@ export const BATH_FIT = {
 }
 // Window over the toilet, in the back wall. Width given; height, sill and position from a
 // photo of the back, scaled off the beams (±3cm) — not measured.
-export const BATH_WINDOW = { cx: BATH_FIT.wc.cx, width: 0.70, height: 1.00, sillHeight: 1.29, recess: WINDOW_RECESS }
+export const BATH_WINDOW = { cx: BATH_FIT.wc.cx, width: 0.70, height: 1.00, sillHeight: 1.29, recess: WINDOW_RECESS, tint: 0.5 }   // tint: lightly smoked glass, 0 clear to 1 black
 // Pearl stucco (stucco di perla) on the vanity wall, colors from the user's picture.
 export const BATH_STUCCO = { color: '#c6cac6', dark: '#a3aba7', light: '#e4e3de' }
 export const BATH_LIGHT = { x: 4.60, y: 1.55 }

@@ -278,11 +278,11 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
       <mesh position={[cx, cy, 0]}>
         <boxGeometry args={[w, h, panelDepth]} />
         <meshStandardMaterial
-          color={isGlass ? '#a9bcc6' : '#4a3925'}
+          color={op.tint ? '#1b2023' : isGlass ? '#a9bcc6' : '#4a3925'}
           metalness={isGlass ? 0.2 : 0}
           roughness={isGlass ? 0.08 : 0.7}
           transparent={isGlass}
-          opacity={isGlass ? 0.16 : 1}
+          opacity={op.tint || (isGlass ? 0.16 : 1)}
           depthWrite={!isGlass}
         />
       </mesh>
@@ -463,7 +463,7 @@ const TOP_WINDOW_OP = OPENINGS.find(o => o.wall === 'top')
 const BATH_WINDOW_OP = {                               // its wall is in Bathroom.jsx
   kind: 'window',
   p: [BATH_WINDOW.cx - BATH_WINDOW.width / 2, 0], q: [BATH_WINDOW.cx + BATH_WINDOW.width / 2, 0],
-  sill: BATH_WINDOW.sillHeight, h: BATH_WINDOW.height, recess: BATH_WINDOW.recess,
+  sill: BATH_WINDOW.sillHeight, h: BATH_WINDOW.height, recess: BATH_WINDOW.recess, tint: BATH_WINDOW.tint,
 }
 
 // Recessed opening on an x-running wall: the frame fills the wall from
