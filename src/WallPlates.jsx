@@ -33,15 +33,13 @@ export function SocketPlate({ count, vertical = false, ...props }) {
   )
 }
 
-// `gangs`: [{ on, toggle }] from left to right.
-export function SwitchPlate({ gangs, ...props }) {
-  // while the pointer is locked (walk mode) the aimed switch is used instead
-  const click = toggle => e => { if (e.delta < 5 && !document.pointerLockElement) { e.stopPropagation(); toggle() } }
+// Only to show where the switches go: all lamps follow the day / night button.
+export function SwitchPlate({ count = 1, ...props }) {
   return (
     <group {...props}>
-      <Frame count={gangs.length} />
-      {offsets(gangs.length).map((o, i) => (
-        <mesh key={o} position={[o, 0, 0.012]} rotation={[gangs[i].on ? 0.07 : -0.07, 0, 0]} onClick={click(gangs[i].toggle)}>
+      <Frame count={count} />
+      {offsets(count).map(o => (
+        <mesh key={o} position={[o, 0, 0.012]} rotation={[-0.07, 0, 0]}>
           <boxGeometry args={[SIZE - 0.024, SIZE - 0.024, 0.007]} />
           <TrueColorMaterial color="#2c2c2c" roughness={0.45} />
         </mesh>
@@ -49,5 +47,3 @@ export function SwitchPlate({ gangs, ...props }) {
     </group>
   )
 }
-
-export const gangOffsets = offsets

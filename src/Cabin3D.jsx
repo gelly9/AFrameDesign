@@ -1,6 +1,6 @@
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import { OrbitControls, PointerLockControls, Environment } from '@react-three/drei'
-import { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react'
+import { createContext, useContext, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
 import {
   W_TOP, H_LEFT, W_BOTTOM, STEP_Y, 
@@ -24,8 +24,10 @@ import Merged from './Merged'
 import CoatRack from './CoatRack'
 import Bathroom from './Bathroom'
 import Exterior from './Exterior'
-import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
-import { UpstairsModel, CeilingLight, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
+import Surroundings from './Surroundings'
+import Lamp, { Spot, PHONE } from './Lamp'
+import { SocketPlate, SwitchPlate } from './WallPlates'
+import { UpstairsModel, CeilingLight, WallSwitch } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
 import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, TREAD, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
@@ -276,11 +278,11 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
       <mesh position={[cx, cy, 0]}>
         <boxGeometry args={[w, h, panelDepth]} />
         <meshStandardMaterial
-          color={isGlass ? '#2e3a44' : '#4a3925'}
-          metalness={isGlass ? 0.5 : 0}
+          color={isGlass ? '#a9bcc6' : '#4a3925'}
+          metalness={isGlass ? 0.2 : 0}
           roughness={isGlass ? 0.08 : 0.7}
           transparent={isGlass}
-          opacity={isGlass ? 0.45 : 1}
+          opacity={isGlass ? 0.16 : 1}
           depthWrite={!isGlass}
         />
       </mesh>
@@ -785,40 +787,41 @@ function StairLinkDrywall() {
   )
 }
 
-// A single recessed downlight: warm spot aimed straight down, with a
-// dark housing ring and a glowing lens set into the soffit. The emitter
-// follows `on`; the visible fixture follows `showFixtures` (roof toggle).
-function CeilingSpot({ x, z, h, on, showFixtures }) {
+// The light of two neighboring downlights together (one source is cheaper to draw than
+// two), and a single fixture: dark housing ring and glowing lens set into the soffit.
+function KitchenBeam({ x, z, h, on }) {
   const target = useMemo(() => {
     const o = new THREE.Object3D()
     o.position.set(x, 0, z)
     return o
   }, [x, z])
   return (
+    <>
+      {on && <primitive object={target} />}
+      <Spot on={on} name="kitchen" position={[x, h, z]} target={target}
+        angle={0.78} penumbra={0.7} intensity={30} distance={6} color="#ffe6c0" />
+    </>
+  )
+}
+
+function CeilingSpot({ x, z, h, on }) {
+  return (
     <group>
-      <primitive object={target} />
-      <spotLight position={[x, h, z]} target={target}
-        angle={0.6} penumbra={0.6} intensity={on ? 18 : 0} distance={6} decay={2}
-        color="#ffe6c0" />
-      {showFixtures && (
-        <>
-          <mesh position={[x, h + 0.01, z]}>
-            <cylinderGeometry args={[0.065, 0.065, 0.03, 20]} />
-            <meshStandardMaterial color="#1c1c1c" roughness={0.6} metalness={0.3} />
-          </mesh>
-          <mesh position={[x, h - 0.008, z]}>
-            <cylinderGeometry args={[0.05, 0.05, 0.006, 20]} />
-            <meshStandardMaterial color="#fff3e0" emissive="#ffdca0"
-              emissiveIntensity={on ? 3 : 0} toneMapped={false} />
-          </mesh>
-        </>
-      )}
+      <mesh position={[x, h + 0.01, z]}>
+        <cylinderGeometry args={[0.065, 0.065, 0.03, 20]} />
+        <meshStandardMaterial color="#1c1c1c" roughness={0.6} metalness={0.3} />
+      </mesh>
+      <mesh position={[x, h - 0.008, z]}>
+        <cylinderGeometry args={[0.05, 0.05, 0.006, 20]} />
+        <meshStandardMaterial color="#fff3e0" emissive="#ffdca0"
+          emissiveIntensity={on ? 3 : 0} toneMapped={false} />
+      </mesh>
     </group>
   )
 }
 
 // Four downlights recessed into the kitchen soffit, evenly along the run.
-function KitchenSpots({ on, showFixtures }) {
+function KitchenSpots({ on }) {
   // flush with the soffit (gipszkarton) underside, not hanging below it
   const joistBottom = JOIST_BOTTOM
   const h = joistBottom + 0.008
@@ -826,7 +829,8 @@ function KitchenSpots({ on, showFixtures }) {
   const ys = KITCHEN_SPOTS.fromFront.map(d => H_LEFT - d)
   return (
     <group>
-      {ys.map((z, i) => <CeilingSpot key={i} x={x} z={z} h={h} on={on} showFixtures={showFixtures} />)}
+      {ys.map((z, i) => <CeilingSpot key={i} x={x} z={z} h={h} on={on} />)}
+      {[0, 2].map(i => <KitchenBeam key={i} x={x} z={(ys[i] + ys[i + 1]) / 2} h={h} on={on} />)}
     </group>
   )
 }
@@ -834,7 +838,7 @@ function KitchenSpots({ on, showFixtures }) {
 // Matte-black cone pendant: canopy up in the drywall bay between two cross joists,
 // or under the joist right above it (hangAt), warm bulb at the opening. Used for both the dining bar and the
 // coffee table. Light follows the `on` flag; coneBottom sets the drop.
-function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
+function JoistPendant({ on, name, cx, cy, coneBottom = 1.60 }) {
   const { y, top: soffit } = hangAt(cy)                   // where the canopy sits
   const coneH = 0.23, coneR = 0.17
   const coneY = coneBottom + coneH / 2
@@ -852,8 +856,8 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
         <cylinderGeometry args={[0.006, 0.006, cordLen, 8]} />
         <meshStandardMaterial color={BLACK} roughness={0.5} />
       </mesh>
-      {/* cone shade (open at the wide bottom) */}
-      <mesh position={[cx, coneY, y]} castShadow>
+      {/* cone shade (open at the wide bottom); no shadow, so that some light reaches the ceiling */}
+      <mesh position={[cx, coneY, y]}>
         <coneGeometry args={[coneR, coneH, 32, 1, true]} />
         <meshStandardMaterial color={BLACK} roughness={0.45} metalness={0.55} side={THREE.DoubleSide} />
       </mesh>
@@ -863,7 +867,7 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60 }) {
         <meshStandardMaterial color="#fff4dc"
           emissive={on ? '#ffd98a' : '#3a3a3a'} emissiveIntensity={on ? 2 : 0} toneMapped={false} />
       </mesh>
-      <pointLight position={[cx, coneBottom, y]} intensity={on ? 6 : 0} distance={5} decay={2} color="#ffe6b8" />
+      <Lamp on={on} name={name} position={[cx, coneBottom, y]} intensity={9} distance={7} color="#ffe6b8" />
     </group>
   )
 }
@@ -942,14 +946,23 @@ function walkClear(x, y) {
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
-// The sun never moves, so the shadow map is only redrawn for a moment after the
-// scene may have changed: on load and after a click (figure, drawers, buttons).
-// Redrawing it every frame more than doubled the draw calls while walking.
-function StillShadows() {
-  const { gl } = useThree()
-  const until = useRef(0)
+// Neither the sun nor the lamps move, so the shadows are only redrawn a few times after
+// the scene may have changed: on load, on day / night and after a click (figure, drawers,
+// buttons). Redrawing them every frame would multiply the draw calls while walking.
+function StillShadows({ night, walk }) {
+  const { gl, scene } = useThree()
+  const due = useRef([])
+  // seen from outside: those that show in the windows
+  useLayoutEffect(() => {
+    if (walk) return
+    scene.traverse(o => {
+      if (!o.isPointLight && !o.isSpotLight) return
+      o.visible = o.name !== 'hall' && o.name !== 'reading'
+      if (o.name === 'kitchen') o.castShadow = !PHONE          // or it would shine through the wall
+    })
+  }, [scene, night, walk])
   useEffect(() => {
-    const refresh = () => { until.current = performance.now() + 1500 }
+    const refresh = () => { const t = performance.now(); due.current = [t, t + 300, t + 1200] }
     refresh()
     gl.shadowMap.autoUpdate = false
     window.addEventListener('click', refresh)
@@ -957,35 +970,47 @@ function StillShadows() {
       gl.shadowMap.autoUpdate = true
       window.removeEventListener('click', refresh)
     }
-  }, [gl])
-  useFrame(() => { if (performance.now() < until.current) gl.shadowMap.needsUpdate = true })
+  }, [gl, night, walk])
+  useFrame(() => {
+    if (!(performance.now() >= due.current[0])) return
+    due.current.shift()
+    scene.traverse(o => { if (o.isPointLight || o.isSpotLight) o.shadow.needsUpdate = true })
+    gl.shadowMap.needsUpdate = true
+  })
   return null
 }
 
-// Every lamp costs time on every pixel, also behind a wall or floor. While walking,
-// only those that matter where you stand are on, and always the same number (4 spots
-// and 5 point lights): another number needs other shaders, which stalls the picture.
-// Lamps switched off keep their place with intensity 0 for the same reason.
+// Every lamp costs time on every pixel, also behind a wall or floor, and more so with
+// shadows. While walking, only those that matter where you stand give light (all fixtures
+// look lit), and always the same number: 4 round ones with shadows, 2 spots without.
+// Another number needs other shaders, which stalls the picture. A lamp that comes on
+// gets its shadows drawn first, if they are out of date.
+const LAMPS = {
+  ground: ['living', 'dining', 'nook', 'hall', 'kitchen'],
+  back:   ['living', 'dining', 'nook', 'bath', 'kitchen'],      // nook and bathroom
+  stairs: ['hall', 'front', 'back', 'dining', 'kitchen'],
+  top:    ['hall', 'front', 'back', 'dining', 'reading'],
+}
 const lampAt = new THREE.Vector3()
-function lampsNear(scene, ground, y, cy) {
-  const { hall } = UPSTAIRS
-  const up = ground > UP_FLOOR / 2, onTop = ground > UP_FLOOR - 0.3
-  const inBedroom = isUp(ground) && (y < hall.y1 - 0.1 || y > hall.y2 + 0.1)
+function lampsNear(gl, scene, ground, y, cy) {
+  const zone = ground > UP_FLOOR - 0.3 ? 'top' : ground > UP_FLOOR / 2 ? 'stairs' : y < STEP_Y ? 'back' : 'ground'
+  const mid = (UPSTAIRS.hall.y1 + UPSTAIRS.hall.y2) / 2
   scene.traverse(o => {
     if (!o.isPointLight && !o.isSpotLight) return
-    o.getWorldPosition(lampAt)
-    const lampY = lampAt.z + cy, upstairs = lampAt.y > UP_FLOOR
-    if (o.name === 'spare') o.visible = inBedroom                   // for the dining and living lamps
-    else if (o.isSpotLight) o.visible = upstairs === onTop          // reading lamps or kitchen spots
-    else if (upstairs) o.visible = up || (lampY > hall.y1 && lampY < hall.y2)
-    else o.visible = !up || (lampY > STEP_Y && !inBedroom)          // bathroom and nook: from below only
+    o.visible = LAMPS[zone].includes(o.name)
+    if (o.isSpotLight) o.castShadow = false
+    if (o.visible && o.name === 'reading') {                     // the two on your side of the hall
+      o.getWorldPosition(lampAt)
+      o.visible = (lampAt.z + cy > mid) === (y > mid)
+    }
+    if (o.visible && o.castShadow && o.shadow.needsUpdate) gl.shadowMap.needsUpdate = true
   })
 }
 
 // ── First-person walk-through ─────────────────────────────────────
 // Desktop: mouse-look (pointer lock) + WASD walk, ←/→ turn.
 // Touch: drag to look, a joystick drives the same input ref.
-function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
+function WalkControls({ cx, cy, inputRef, isTouch }) {
   const { camera, gl, scene, size } = useThree()
   const EYE = 1.65
   const SPEED = 2.4   // m/s
@@ -1060,29 +1085,6 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     }
   }, [isTouch, camera, gl])
 
-  // Desktop: while the pointer is locked, a click "uses" the aimed switch.
-  // (On touch, tapping the switch mesh triggers its own onClick instead.)
-  useEffect(() => {
-    const onClick = () => {
-      if (!document.pointerLockElement) return
-      const dir = new THREE.Vector3()
-      camera.getWorldDirection(dir)
-      let best = null, bestDot = 0.9
-      for (const s of switches) {
-        // two switches sit back to back: only the one on this side of the wall counts
-        if (s.out && (camera.position.z + cy - s.pos[2]) * s.out < 0) continue
-        const toSw = new THREE.Vector3(s.pos[0] - cx, s.pos[1], s.pos[2] - cy).sub(camera.position)
-        if (toSw.length() < 2.6) {
-          const d = dir.dot(toSw.normalize())
-          if (d > bestDot) { bestDot = d; best = s }
-        }
-      }
-      if (best) best.toggle()
-    }
-    window.addEventListener('click', onClick)
-    return () => window.removeEventListener('click', onClick)
-  }, [camera, cx, cy, switches])
-
   useFrame((_, frame) => {
     const delta = Math.min(frame, 0.05)      // a stalled frame must not become a leap
     const k = inputRef.current
@@ -1122,9 +1124,8 @@ function WalkControls({ cx, cy, switches, inputRef, isTouch }) {
     }
     // ride the stair ramp (or stay at eye height on the current floor)
     camera.position.y += (ground.current + EYE - camera.position.y) * (1 - Math.exp(-delta * 15))
-    lampsNear(scene, ground.current, camera.position.z + cy, cy)
+    lampsNear(gl, scene, ground.current, camera.position.z + cy, cy)
   })
-  useEffect(() => () => scene.traverse(o => { if (o.isPointLight || o.isSpotLight) o.visible = true }), [scene])
 
   return isTouch ? null : <PointerLockControls />
 }
@@ -1173,41 +1174,13 @@ export default function Cabin3D() {
   const [cladIdx, setCladIdx] = useState(0)
   const clad = CLADDING_OPTIONS[cladIdx]
   const [walk, setWalk] = useState(false)
-  const [lightsOn, setLightsOn] = useState(true)
-  const [diningOn, setDiningOn] = useState(true)
-  const [bathOn, setBathOn] = useState(true)
-  const toggleBath = useCallback(() => setBathOn(v => !v), [])
-  const [nookOn, setNookOn] = useState(true)         // in front of the bathroom
-  const toggleNook = useCallback(() => setNookOn(v => !v), [])
-  const [livingOn, setLivingOn] = useState(true)
-  const toggleLiving = useCallback(() => setLivingOn(v => !v), [])
-  const toggleLights = useCallback(() => setLightsOn(v => !v), [])
-  const toggleDining = useCallback(() => setDiningOn(v => !v), [])
-  const [upLights, toggleUpLight] = useUpLights()
-  const circuits = useMemo(() => ({
-    spots:  { on: lightsOn, toggle: toggleLights },
-    dining: { on: diningOn, toggle: toggleDining },
-    living: { on: livingOn, toggle: toggleLiving },
-  }), [lightsOn, diningOn, livingOn, toggleLights, toggleDining, toggleLiving])
-  const switches = useMemo(() => [
-    ...UP_SWITCHES.map(s => ({ ...s, toggle: () => toggleUpLight(s.id) })),
-    { pos: [STAIR_SWITCH.x, STAIR_SWITCH.fromFloor, STAIR_SWITCH.y], out: 1, toggle: () => toggleUpLight('hall') },
-    // triple switches; gangs run along the plate's local x
-    ...TRIPLE_PLATES.flatMap(p => gangOffsets(TRIPLE.count).map((o, i) => ({
-      pos: [p.x + o * Math.cos(p.turn), TRIPLE.switchH, p.y - o * Math.sin(p.turn)],
-      toggle: circuits[p.gangs[i]].toggle,
-    }))),
-    { pos: [BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y], toggle: toggleBath },
-    { pos: [NOOK_SWITCH.x, NOOK_SWITCH.fromFloor, NOOK_SWITCH.y], out: 1, toggle: toggleNook },
-  ], [circuits, toggleBath, toggleNook, toggleUpLight])
+  const [night, setNight] = useState(false)          // by night every lamp is on, by day none
   const [personAt, setPersonAt] = useState([2.4, 4.0])
   const walkInput = useRef({})
   const isTouch = useMemo(() => typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window), [])
   const cx = W_BOTTOM / 2
   const cy = H_LEFT / 2
-
-  // Walking inside always shows the roof; showing the roof turns the lights on.
 
   // World intersection point → plan coords (undo the centering group offset).
   // group is at [-cx, 0, -cy]; inside it world = offset + (planX, 0, planY).
@@ -1220,14 +1193,8 @@ export default function Cabin3D() {
 
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
-      <Canvas shadows dpr={[1, walk ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42 }}>
-        <StillShadows />
-        <color attach="background" args={['#c9d6df']} />   {/* daylight; the ground fades into it */}
-        <fog attach="fog" args={['#c9d6df', 24, 44]} />
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[10, 15, 5]} intensity={1.2} castShadow
-          shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-normalBias={0.03}
-          shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} />
+      <Canvas shadows dpr={[1, walk || night ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42, far: 60000 }}>
+        <Surroundings night={night} />
         <Environment preset="sunset" />
 
         {/* Center the model on the world origin */}
@@ -1270,14 +1237,14 @@ export default function Cabin3D() {
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
           <Bathroom tile={tile} opacity={1} onPick={handlePick} />
-          <CeilingLight position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={bathOn} />
+          <CeilingLight name="bath" position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={night} />
           <DrywallCeiling />
           <BathroomDrywall />
-          <KitchenSpots on={lightsOn} showFixtures />
+          <KitchenSpots on={night} />
           <StairLinkDrywall />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
-          <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />
-          <JoistPendant on={livingOn} cx={COFFEE.cx} cy={COFFEE.cy}
+          <JoistPendant name="dining" on={night} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />
+          <JoistPendant name="living" on={night} cx={COFFEE.cx} cy={COFFEE.cy}
                                       coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />
           {/* flush floor socket under the coffee table */}
           <mesh position={[FLOOR_SOCKET.cx, 0.004, FLOOR_SOCKET.cy]}>
@@ -1288,24 +1255,22 @@ export default function Cabin3D() {
           {TRIPLE_PLATES.map(p => (
             <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
               <SocketPlate count={TRIPLE.count} position={[0, TRIPLE.socketH, 0]} />
-              <SwitchPlate position={[0, TRIPLE.switchH, 0]}
-                           gangs={p.gangs.map(g => circuits[g])} />
+              <SwitchPlate count={p.gangs.length} position={[0, TRIPLE.switchH, 0]} />
             </group>
           ))}
-          <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
-          <JoistPendant on={nookOn} {...NOOK_LIGHT} />
-          {walk && [0, 1].map(i => <pointLight key={i} name="spare" intensity={0} visible={false} />)}
-          <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
-                       gangs={[{ on: bathOn, toggle: toggleBath }]} />
+          <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} />
+          <JoistPendant name="nook" on={night} {...NOOK_LIGHT} />
+          <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}
-          <WallSwitch x={STAIR_SWITCH.x} y={STAIR_SWITCH.y} out={1} on={upLights.hall} onToggle={() => toggleUpLight('hall')} />
-          <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid lights={upLights} onToggleLight={toggleUpLight} /></group>
+          <WallSwitch x={STAIR_SWITCH.x} y={STAIR_SWITCH.y} out={1} />
+          <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid lampsOn={night} /></group>
           {!walk && <Person at={personAt} />}
           </FloorTile.Provider>
         </group>
 
+        <StillShadows night={night} walk={walk} />      {/* after the lamps */}
         {walk
-          ? <WalkControls cx={cx} cy={cy} switches={switches} inputRef={walkInput} isTouch={isTouch} />
+          ? <WalkControls cx={cx} cy={cy} inputRef={walkInput} isTouch={isTouch} />
           : <OrbitCam cx={cx} cy={cy} />}
       </Canvas>
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
@@ -1323,6 +1288,19 @@ export default function Cabin3D() {
           }}
         >
           {walk ? 'Exit walk' : 'Walk inside'}
+        </button>
+        <button
+          onClick={() => setNight(n => !n)}
+          title="Day: lamps off · Night: all lamps on"
+          style={{
+            pointerEvents: 'auto',
+            padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+            border: '1px solid rgba(255,255,255,0.15)',
+            background: night ? '#2b3a63' : '#ffe08a', color: night ? '#e6ecff' : '#3b2f0b',
+            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+          }}
+        >
+          {night ? '☾ Night' : '☀ Day'}
         </button>
         <button
           onClick={() => setTileIdx(i => (i + 1) % FLOOR_OPTIONS.length)}
@@ -1392,8 +1370,8 @@ export default function Cabin3D() {
       }}>
         {walk
           ? (isTouch
-              ? 'Joystick to walk · drag to look around · tap a switch to use it'
-              : 'W A S D walk · ← → turn · click for mouse-look · aim at a switch & click to use · Esc to release')
+              ? 'Joystick to walk · drag to look around'
+              : 'W A S D walk · ← → turn · click for mouse-look · Esc to release')
           : 'Drag to orbit · Scroll to zoom'}
         {'  ·  Area ≈ '}{FLOOR_AREA.toFixed(1)} m²
       </div>

@@ -247,3 +247,58 @@ export function oakTexture(color) {
   tex.anisotropy = 8
   return (cache[key] = tex)
 }
+
+// Meadow grass. One repeat is 6 × 6 m.
+export function grassTexture() {
+  if (cache.grass) return cache.grass
+  const N = 1024, canvas = document.createElement('canvas')
+  canvas.width = canvas.height = N
+  const g = canvas.getContext('2d'), rand = rng(23)
+  g.fillStyle = '#66793f'
+  g.fillRect(0, 0, N, N)
+  const wrapped = (x, y, r, draw) => {                     // repeat what crosses an edge
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N])
+      if (x + dx > -r && x + dx < N + r && y + dy > -r && y + dy < N + r) draw(x + dx, y + dy)
+  }
+  for (let i = 0; i < 70; i++) {
+    const r = 60 + rand() * 120, tone = rand() < 0.5 ? '50,66,26' : '150,150,80', a = 0.05 + rand() * 0.07
+    wrapped(rand() * N, rand() * N, r, (x, y) => {
+      const f = g.createRadialGradient(x, y, 0, x, y, r)
+      f.addColorStop(0, `rgba(${tone},${a})`); f.addColorStop(1, `rgba(${tone},0)`)
+      g.fillStyle = f; g.fillRect(x - r, y - r, 2 * r, 2 * r)
+    })
+  }
+  for (let i = 0; i < 26000; i++) {
+    const l = 5 + rand() * 9, dx = (rand() - 0.5) * 7, k = rand()
+    g.strokeStyle = k < 0.5 ? `rgba(48,66,24,${0.15 + rand() * 0.3})` : `rgba(158,170,92,${0.10 + rand() * 0.25})`
+    g.lineWidth = 0.8 + rand()
+    const x = rand() * N, y = rand() * N
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - l); g.stroke()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.anisotropy = 8
+  return (cache.grass = tex)
+}
+
+// Light gravel. One repeat is 2 × 2 m.
+export function gravelTexture() {
+  if (cache.gravel) return cache.gravel
+  const N = 512, canvas = document.createElement('canvas')
+  canvas.width = canvas.height = N
+  const g = canvas.getContext('2d'), rand = rng(31)
+  g.fillStyle = '#918b82'
+  g.fillRect(0, 0, N, N)
+  for (let i = 0; i < 9000; i++) {
+    const v = 95 + rand() * 105, x = rand() * N, y = rand() * N, r = 1 + rand() * 2.6
+    g.fillStyle = `rgba(${v | 0},${v * 0.96 | 0},${v * 0.89 | 0},0.75)`
+    g.beginPath(); g.ellipse(x, y, r, r * (0.6 + rand() * 0.4), rand() * 3, 0, 7); g.fill()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(0.5, 0.5)
+  tex.anisotropy = 8
+  return (cache.gravel = tex)
+}

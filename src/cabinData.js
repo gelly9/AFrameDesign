@@ -555,6 +555,30 @@ export const SITE = {
   ground: -0.25,                       // flat for now; really a hillside, with the slab on block pillars
 }
 
+// Where the house stands, read off a satellite picture (about ±0.5 m near the house,
+// ±3° for the direction). `facing`: compass direction the front glazing looks to, so the
+// terrace is on the north side. Plan coords. The latitude is rounded on purpose: this
+// repository is public, so the exact place stays out of it.
+export const PLACE = {
+  latitude: 46.6, facing: 72,
+  road: [[26.1,-7.6],[26.1,2.1],[25.2,9.9],[23.7,21.8],[19.6,26.9],[9.4,30.1],[-2.5,34.8],[-13.3,38.2],[-25.1,43],[-36.8,47.2],[-51.9,52],[-58,53.8]], roadW: 3.4,
+  yard: [[22.9,11.9],[21.8,16.9],[17.6,16.6],[13.5,18.5],[12.9,22.6],[8.5,24.4],[3.5,25.7],[-0.5,18.2],[8.7,15.8],[16.6,13]],   // gravel
+  tree: [9, 58.3],                      // the one large tree nearby
+}
+// Sun shown by day: a midsummer morning, solar time (about 9:20 on the clock).
+export const SUN = { declination: 23.4, hour: 8 }
+// Compass direction and height (degrees) → unit vector [plan x, up, plan y].
+export function skyDir(azimuth, height) {
+  const r = Math.PI / 180, c = Math.cos(height * r)
+  return [c * Math.cos((azimuth - PLACE.facing + 90) * r), Math.sin(height * r), c * Math.cos((azimuth - PLACE.facing) * r)]
+}
+export function sunDir({ declination, hour } = SUN) {
+  const r = Math.PI / 180, lat = PLACE.latitude * r, dec = declination * r, h = (hour - 12) * 15 * r
+  const up = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(h))
+  const az = Math.atan2(-Math.cos(dec) * Math.sin(h), Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(h))
+  return skyDir(az / r, up / r)
+}
+
 // WPC cladding on the outside walls: upright ribs. Rib sizes are typical of ribbed
 // panels, not of a chosen product.
 export const CLADDING = { rib: 0.040, gap: 0.015, thick: 0.03, bottom: -0.08 }

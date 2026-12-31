@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Merged from './Merged'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
@@ -7,6 +7,7 @@ import { UPSTAIRS as U, UP_FLOOR, UP_CEILING, UP_RADIATOR as RAD, UP_AC as AC, U
 import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
 import { SocketPlate, SwitchPlate } from './WallPlates'
+import Lamp from './Lamp'
 import { parquetTexture } from './floorTiles'
 
 const FONT = "'Helvetica Neue', Arial, sans-serif"
@@ -218,7 +219,7 @@ function UpFloor() {
     g.rotateX(Math.PI / 2)                       // plan y → world z, thickness downward
     return g
   }, [])
-  return <mesh geometry={geo} receiveShadow><TrueColorMaterial map={parquetTexture(UP_PARQUET)} roughness={0.65} side={THREE.DoubleSide} /></mesh>
+  return <mesh geometry={geo} castShadow receiveShadow><TrueColorMaterial map={parquetTexture(UP_PARQUET)} roughness={0.65} side={THREE.DoubleSide} /></mesh>
 }
 
 function Slope({ side, opacity }) {
@@ -382,19 +383,8 @@ const LIGHTS = [
   { id: 'front', y: (U.front.y1 + U.front.y2) / 2, sw: { y: U.front.y1, out: 1, doorW: U.front.doorW } },
 ]
 
-// Switch positions for walk mode (plan x, height above the ground floor, plan y).
-export const UP_SWITCHES = LIGHTS.map(({ id, sw }) => ({
-  id, out: sw.out, pos: [DOOR_X1 + sw.doorW + SOCK.fromDoor, UP_FLOOR + SWITCH.fromFloor, sw.y],
-}))
-
-export function useUpLights() {
-  const [lights, setLights] = useState({ back: true, hall: true, front: true })
-  const toggle = useCallback(id => setLights(l => ({ ...l, [id]: !l[id] })), [])
-  return [lights, toggle]
-}
-
 // Flat black ceiling light with an opal disc.
-export function CeilingLight({ position, on }) {
+export function CeilingLight({ position, on, name }) {
   const r = LIGHT.d / 2
   return (
     <group position={position}>
@@ -406,7 +396,7 @@ export function CeilingLight({ position, on }) {
         <circleGeometry args={[r - 0.012, 56]} />
         <meshStandardMaterial color="#fff6e6" emissive="#ffe3b8" emissiveIntensity={on ? 1.3 : 0} toneMapped={!on} />
       </mesh>
-      <pointLight position={[0, -0.25, 0]} intensity={on ? 3.5 : 0} distance={3.6} decay={2} color="#ffe2b8" />
+      <Lamp on={on} name={name} position={[0, -0.25, 0]} intensity={6} distance={5} color="#ffe2b8" />
     </group>
   )
 }
@@ -420,9 +410,9 @@ function WallSocket({ y, out, doorW }) {
 }
 
 // Black light switch, by default above the socket; same coordinates as WallSocket.
-export function WallSwitch({ y, out, doorW, x = DOOR_X1 + doorW + SOCK.fromDoor, on, onToggle }) {
+export function WallSwitch({ y, out, doorW, x = DOOR_X1 + doorW + SOCK.fromDoor }) {
   return (
-    <SwitchPlate gangs={[{ on, toggle: onToggle }]} position={[x, SWITCH.fromFloor, y]}
+    <SwitchPlate position={[x, SWITCH.fromFloor, y]}
                  rotation={[0, out > 0 ? 0 : Math.PI, 0]} />
   )
 }
@@ -466,7 +456,7 @@ function DoorFrame({ y, doorW, wall }) {
 }
 
 // The upper floor in plan coords, standing on y = 0.
-export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLight }) {
+export function UpstairsModel({ solid = false, slopes = true, lampsOn = false }) {
   const o = solid ? 1 : 0.35
   return (
     <group>
@@ -475,8 +465,8 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
         <StairwellTrim />
         <GlassGable y={Y1} out={-1} />
         <GlassGable y={Y2} out={1} />
-        <PlatformBed y={Y1} dir={1} depth={BED.depth.back} drawerLen={BED.drawer.len.back} />
-        <PlatformBed y={Y2} dir={-1} depth={BED.depth.front} drawerLen={BED.drawer.len.front} />
+        <PlatformBed y={Y1} dir={1} depth={BED.depth.back} drawerLen={BED.drawer.len.back} lampsOn={lampsOn} />
+        <PlatformBed y={Y2} dir={-1} depth={BED.depth.front} drawerLen={BED.drawer.len.front} lampsOn={lampsOn} />
         <AirCon y={U.back.y2} out={-1} />
         <AirCon y={U.front.y1} out={1} />
         <Radiator y={U.back.y2} out={-1} />
@@ -490,8 +480,8 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
       <Partition3D y={U.hall.y2} thick={U.front.wall} doorW={U.front.doorW} opacity={solid ? 1 : 0.9} />
       {LIGHTS.map(({ id, y, sw }) => (
         <group key={id}>
-          <CeilingLight position={[RIDGE_X, UP_CEILING, y]} on={lights[id]} />
-          <WallSwitch {...sw} on={lights[id]} onToggle={() => onToggleLight(id)} />
+          <CeilingLight name={id} position={[RIDGE_X, UP_CEILING, y]} on={lampsOn} />
+          <WallSwitch {...sw} />
         </group>
       ))}
       <DoorLeaf y={U.back.y2} out={-1} doorW={U.back.doorW} />
@@ -502,11 +492,10 @@ export function UpstairsModel({ solid = false, slopes = true, lights, onToggleLi
 }
 
 function Scene({ roof }) {
-  const [lights, toggleLight] = useUpLights()
   const zMid = (U.hall.y1 + U.hall.y2) / 2, hallW = U.hall.y2 - U.hall.y1
   return (
     <group position={[-RIDGE_X, 0, -MID]}>
-      <UpstairsModel slopes={roof} lights={lights} onToggleLight={toggleLight} />
+      <UpstairsModel slopes={roof} />
       {/* top of the stairs, schematic */}
       {Array.from({ length: 7 }, (_, i) => (
         <mesh key={i} position={[HALL_X2 + 0.1 + i * 0.2, -0.27 * (i + 1), zMid]} castShadow>
@@ -528,7 +517,7 @@ export default function Upstairs() {
   return (
     <div style={{ padding: 24, fontFamily: FONT }}>
       <h1 style={{ margin: '0 0 4px', fontSize: 24, color: '#1a1a2e' }}>Upstairs</h1>
-      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back. Click a door, drawer or light switch to use it, or a reading lamp to turn it (book, wall, off).</p>
+      <p style={{ margin: '0 0 18px', color: '#6b7280', fontSize: 14 }}>Hall at the top of the stairs, larger room over the entrance, smaller room at the back. Click a door or drawer to open it, or a reading lamp to turn it (book, wall).</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}><Plan /></div>
         <div style={{ height: '80vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>

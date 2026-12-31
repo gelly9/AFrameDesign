@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { Spot } from './Lamp'
 import { RoundedBox } from '@react-three/drei'
 import Bedding from './Bedding'
 import { TrueColorMaterial } from './materials'
@@ -41,16 +42,15 @@ function Drawer({ s, front, len }) {
 }
 
 // Matte black gooseneck reading lamp: round base with a push button, flexible
-// neck, slim cylinder spot. Clicking steps through where it points: at the
-// book, at the sloped wall (soft ambient light), off. Local x runs away from
+// neck, slim cylinder spot. Clicking turns it to the book or to the sloped wall (soft
+// ambient light). Local x runs away from
 // the bed, z from the glazing into the room. `end` is where the neck meets the head.
 const LAMP_AIMS = [
   { end: [-0.17, 0.43, 0.05], at: [-0.42, 0.05, 0.40], power: 3 },
   { end: [0.10, 0.44, 0.05],  at: [0.55, 0.62, 0.15],  power: 1.6 },
-  { end: [-0.17, 0.43, 0.05], at: [-0.42, 0.05, 0.40], power: 0 },
 ]
 const HEAD_L = 0.10, BASE_H = 0.028
-function ReadingLamp({ s }) {
+function ReadingLamp({ s, on }) {
   const [step, setStep] = useState(0)
   const { end, at, power } = LAMP_AIMS[step]
   const target = useMemo(() => new THREE.Object3D(), [])
@@ -78,11 +78,11 @@ function ReadingLamp({ s }) {
         <mesh position={[0, -HEAD_L / 2, 0]} castShadow><cylinderGeometry args={[0.016, 0.016, HEAD_L, 32]} />{black}</mesh>
         <mesh position={[0, -HEAD_L - 0.001, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.013, 32]} />
-          <meshStandardMaterial color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={power ? 1.6 : 0} toneMapped={false} side={THREE.DoubleSide} />
+          <meshStandardMaterial color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={on ? 1.6 : 0} toneMapped={!on} side={THREE.DoubleSide} />
         </mesh>
       </group>
       <primitive object={target} position={at} />
-      <spotLight position={end} target={target} intensity={power} angle={0.5} penumbra={0.8} distance={3} decay={2} color="#ffd9a6" />
+      <Spot on={on} name="reading" position={end} target={target} intensity={power} angle={0.5} penumbra={0.8} distance={3} color="#ffd9a6" />
     </group>
   )
 }
@@ -91,7 +91,7 @@ function ReadingLamp({ s }) {
 // either side of its front and a mattress let into the top. `y` is the room face of the glazing,
 // `dir` points from there into the room (±1), `depth` is the platform's
 // and `drawerLen` the drawers'.
-export default function PlatformBed({ y, dir, depth, drawerLen }) {
+export default function PlatformBed({ y, dir, depth, drawerLen, lampsOn }) {
   const SLAB = 0.05, under = B.h - SLAB
   const half = h => U.width / 2 - h / TAN - 0.005          // half width under the slope
   const slab = useMemo(() => {
@@ -129,7 +129,7 @@ export default function PlatformBed({ y, dir, depth, drawerLen }) {
           <Drawer s={s} front={front} len={drawerLen} />
         </group>
       ))}
-      {[-1, 1].map(s => <ReadingLamp key={s} s={s} />)}
+      {[-1, 1].map(s => <ReadingLamp on={lampsOn} key={s} s={s} />)}
       {/* dark reveal around the well the mattress sits in */}
       <mesh position={[0, B.h + 0.001, B.gap + B.l / 2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[B.w + 0.03, B.l + 0.03]} />

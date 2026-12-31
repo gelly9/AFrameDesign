@@ -201,15 +201,14 @@ function Cladding({ color }) {
 
 // Concrete slab lying on flat ground, and the terrace.
 function Site() {
-  const { slabTop: T, slabT, terraceX2: X2, ground } = SITE
+  const { slabTop: T, slabT, terraceX2: X2 } = SITE
   const y1 = BACK - 0.05, y2 = FRONT + 0.15
   const post = { x1: X2 - 0.30, x2: X2 - 0.15 }
   return (
     <>
-      <mesh position={[MID, ground, H_LEFT / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[90, 90]} /><TrueColorMaterial color="#6f7f4d" fill={0.25} roughness={1} />
-      </mesh>
-      <Box x1={BACK - 0.02} x2={X2} y1={y1} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
+      {/* the slab: under the house, and the terrace beside the kitchen only */}
+      <Box x1={BACK - 0.02} x2={W_BOTTOM + WALL_THICK} y1={y1} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
+      <Box x1={W_BOTTOM + WALL_THICK} x2={X2} y1={BATH.y2 - 0.02} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
       {/* terrace: edge beam on two posts */}
       <Box {...post} y1={STEP_Y} y2={Y2 - 0.12} h1={leanUnder(X2) - 0.20} h2={leanUnder(X2) + 0.02}><TrueColorMaterial color={TIMBER} fill={0.2} /></Box>
       {[STEP_Y + 0.15, FRONT - 0.15].map(y => (
