@@ -111,3 +111,68 @@ export function parquetTexture(p) {
   tex.anisotropy = 8
   return (cache[p.color] = tex)
 }
+
+// Ribbed WPC panel, drawn to scale with upright ribs. One repeat is 4 ribs × 2 m.
+export function claddingTexture(color, { rib, gap }) {
+  const key = `wpc${color}`
+  if (cache[key]) return cache[key]
+  const N = 4, W = 512, H = 1024, pitch = W / N, rw = pitch * rib / (rib + gap)
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const g = canvas.getContext('2d')
+  const rand = rng(33)
+  const base = new THREE.Color(color)
+  g.fillStyle = `#${base.clone().multiplyScalar(0.22).getHexString()}`       // shaded grooves
+  g.fillRect(0, 0, W, H)
+  for (let i = 0; i < N; i++) {
+    const x = i * pitch + (pitch - rw) / 2
+    g.fillStyle = `#${base.clone().offsetHSL(0, 0, (rand() - 0.5) * 0.035).getHexString()}`
+    g.fillRect(x, 0, rw, H)
+    for (let k = 0; k < 22; k++) {                                            // embossed grain
+      g.fillStyle = rand() < 0.65 ? `rgba(0,0,0,${0.04 + rand() * 0.08})` : `rgba(255,255,255,${0.03 + rand() * 0.06})`
+      g.fillRect(x + rand() * (rw - 2), 0, 0.8 + rand() * 1.8, H)
+    }
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x, 0, 4, H)
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + rw - 5, 0, 5, H)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / (N * (rib + gap)), 1 / 2)
+  tex.anisotropy = 16
+  return (cache[key] = tex)
+}
+
+// Beaver-tail roof tiles: rounded lower ends, the row below showing between them. One
+// repeat is 8 tongues wide and one row long, eave side at the bottom. The caller's UVs
+// are in meters across and in rows down the slope.
+export function beaverTailTexture(t) {
+  if (cache.beaver) return cache.beaver
+  const N = 8
+  const W = 1024, H = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const g = canvas.getContext('2d'), p = W / N, rand = rng(5)
+  const base = new THREE.Color(t.color), round = H * 0.17
+  g.fillStyle = `#${base.clone().multiplyScalar(0.3).getHexString()}`     // in the shade of the tile above
+  g.fillRect(0, 0, p * N, H)
+  for (let i = 0; i < N; i++) {
+    const x = i * p + 2, w = p - 4, y = H - 6 - round
+    g.beginPath()
+    g.moveTo(x, 0); g.lineTo(x, y)
+    g.bezierCurveTo(x + w * 0.08, y + round * 1.3, x + w * 0.92, y + round * 1.3, x + w, y)
+    g.lineTo(x + w, 0); g.closePath()
+    g.fillStyle = `#${base.clone().multiplyScalar(0.9 + rand() * 0.25).getHexString()}`
+    g.fill()
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 4; g.stroke()   // edge catching the light
+  }
+  const shade = g.createLinearGradient(0, 0, 0, H * 0.12)
+  shade.addColorStop(0, 'rgba(0,0,0,0.6)'); shade.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = shade; g.fillRect(0, 0, p * N, H * 0.12)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / (N * t.w), 1)
+  tex.anisotropy = 16
+  return (cache.beaver = tex)
+}

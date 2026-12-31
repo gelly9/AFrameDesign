@@ -1,5 +1,5 @@
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
-import { OrbitControls, PointerLockControls, Grid, Environment } from '@react-three/drei'
+import { OrbitControls, PointerLockControls, Environment } from '@react-three/drei'
 import { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import * as THREE from 'three'
 import {
@@ -28,7 +28,7 @@ import { SocketPlate, SwitchPlate, gangOffsets } from './WallPlates'
 import { UpstairsModel, CeilingLight, WallSwitch, UP_SWITCHES, useUpLights } from './Upstairs'
 import Sideboard3D from './Sideboard3D'
 import Tv3D from './Tv3D'
-import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
+import { DINING, BAR, COUCH_RECTS, COAT_RACK, TV, COFFEE, FLOOR_SOCKET, FLOOR_OPTIONS, SIDEBOARD, UPSTAIRS, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, SLAT_OPTIONS, CLADDING_OPTIONS, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_DOOR_Y, BATH_FIT, BATH_WINDOW, BATH_LIGHT, UP_FLOOR, UP_BED, upHeadroom, KITCHEN_SPOTS, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG, HOUSE } from './cabinData.js'
 
 // ── Coordinate convention ─────────────────────────────────────────
 // Plan coords are (x, y) with y increasing downward (south).
@@ -458,6 +458,11 @@ function ClippedXWall({ x1, x2, wy, outward, opacity = 0.4, op }) {
 
 const ENTRANCE_OP   = OPENINGS.find(o => o.wall === 'bottom')
 const TOP_WINDOW_OP = OPENINGS.find(o => o.wall === 'top')
+const BATH_WINDOW_OP = {                               // its wall is in Bathroom.jsx
+  kind: 'window',
+  p: [BATH_WINDOW.cx - BATH_WINDOW.width / 2, 0], q: [BATH_WINDOW.cx + BATH_WINDOW.width / 2, 0],
+  sill: BATH_WINDOW.sillHeight, h: BATH_WINDOW.height, recess: BATH_WINDOW.recess,
+}
 
 // Recessed opening on an x-running wall: the frame fills the wall from
 // `recess` out to the outer face, leaving a reveal on the room side.
@@ -860,16 +865,14 @@ function JoistPendant({ on, cx, cy, coneBottom = 1.60, bay = bayCenterNear }) {
 }
 
 // ── Orbit (dollhouse) camera: damping + zoom/pan guardrails ──────────
-function OrbitCam({ cx, cy, whole }) {
+function OrbitCam({ cx, cy }) {
   const { camera } = useThree()
   const ref = useRef()
   useEffect(() => {
-    // default framing: from above into the open model, or the whole house from the front
-    if (whole) camera.position.set(8, 4, 16.5)
-    else camera.position.set(9, 9, 11)
-    ref.current?.target.set(0, whole ? 1.8 : 1, 0)
+    camera.position.set(8, 4, 16.5)      // default framing: the house from the front
+    ref.current?.target.set(0, 1.8, 0)
     camera.updateProjectionMatrix()
-  }, [camera, whole])
+  }, [camera])
   const clamp = () => {
     const c = ref.current
     if (!c) return
@@ -1159,8 +1162,8 @@ export default function Cabin3D() {
   const tile = FLOOR_OPTIONS[tileIdx]
   const [slatIdx, setSlatIdx] = useState(0)
   const slat = SLAT_OPTIONS[slatIdx]
-  const [showRoof, setShowRoof] = useState(false)
-  const [showUp, setShowUp] = useState(false)
+  const [cladIdx, setCladIdx] = useState(0)
+  const clad = CLADDING_OPTIONS[cladIdx]
   const [walk, setWalk] = useState(false)
   const [lightsOn, setLightsOn] = useState(true)
   const [diningOn, setDiningOn] = useState(true)
@@ -1195,12 +1198,8 @@ export default function Cabin3D() {
     (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window), [])
   const cx = W_BOTTOM / 2
   const cy = H_LEFT / 2
-  const whole = walk || showRoof        // the complete house, else a cut-open model
-  const wallOpacity = whole ? 1 : 0.4
 
   // Walking inside always shows the roof; showing the roof turns the lights on.
-  useEffect(() => { if (walk) setShowRoof(true) }, [walk])
-  useEffect(() => { if (showRoof) { setLightsOn(true); setDiningOn(true) } }, [showRoof])
 
   // World intersection point → plan coords (undo the centering group offset).
   // group is at [-cx, 0, -cy]; inside it world = offset + (planX, 0, planY).
@@ -1215,8 +1214,8 @@ export default function Cabin3D() {
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
       <Canvas shadows dpr={[1, walk ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42 }}>
         <StillShadows />
-        {whole && <color attach="background" args={['#c9d6df']} />}   {/* daylight; the ground fades into it */}
-        {whole && <fog attach="fog" args={['#c9d6df', 24, 44]} />}
+        <color attach="background" args={['#c9d6df']} />   {/* daylight; the ground fades into it */}
+        <fog attach="fog" args={['#c9d6df', 24, 44]} />
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 15, 5]} intensity={1.2} castShadow
           shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-normalBias={0.03}
@@ -1228,17 +1227,18 @@ export default function Cabin3D() {
           <FloorTile.Provider value={tile}>
           <Floor onPick={handlePick} tile={tile} />
           {/* top & bottom walls: tops clipped to the roof slope */}
-          <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={wallOpacity} op={TOP_WINDOW_OP} />
-          <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={wallOpacity} op={ENTRANCE_OP} />
-          <KneeWall opacity={wallOpacity} />
-          {showRoof && <SlopeLining opacity={wallOpacity} />}
+          <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={1} op={TOP_WINDOW_OP} />
+          <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={1} op={ENTRANCE_OP} />
+          <KneeWall opacity={1} />
+          <SlopeLining opacity={1} />
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
+          <RecessedOpening op={BATH_WINDOW_OP} outward={-1} />
           <RecessedOpening op={ENTRANCE_OP} outward={1} />
-          <Merged rev={`${showRoof}${slat.color}`}>
+          <Merged rev={`${slat.color}`}>
             <Studs />
             <TieBeams />
-            {showRoof && <CrossJoists />}
-            {showRoof && <BathroomJoists />}
+            <CrossJoists />
+            <BathroomJoists />
             <Staircase />
             <StairRailing color={slat.color} />
             <Kitchen3D />
@@ -1257,25 +1257,25 @@ export default function Cabin3D() {
           {/* remaining vertical walls (not under the slope) stay full height */}
           {WALL_SEGMENTS.filter(s => s.id !== 'top' && s.id !== 'bottom').map(seg => (
             <Wall key={seg.id} from={seg.from} to={seg.to} height={WALL_HEIGHT}
-                  out={seg.out} thick={seg.thick} ext={seg.ext} opacity={wallOpacity}
+                  out={seg.out} thick={seg.thick} ext={seg.ext} opacity={1}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
-          <Bathroom tile={tile} opacity={wallOpacity} roof={showRoof} onPick={handlePick} />
-          {showRoof && <CeilingLight position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={bathOn} />}
-          {showRoof && <DrywallCeiling />}
-          {showRoof && <BathroomDrywall />}
-          {showRoof && <KitchenSpots on={lightsOn} showFixtures />}
-          {showRoof && <StairLinkDrywall />}
+          <Bathroom tile={tile} opacity={1} onPick={handlePick} />
+          <CeilingLight position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={bathOn} />
+          <DrywallCeiling />
+          <BathroomDrywall />
+          <KitchenSpots on={lightsOn} showFixtures />
+          <StairLinkDrywall />
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
-          {showRoof && <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />}
-          {showRoof && <JoistPendant on={livingOn} cx={COFFEE.cx} cy={COFFEE.cy}
-                                      coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />}
+          <JoistPendant on={diningOn} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />
+          <JoistPendant on={livingOn} cx={COFFEE.cx} cy={COFFEE.cy}
+                                      coneBottom={JOIST_BOTTOM + JOIST_REVEAL - COFFEE.lampDrop} />
           {/* flush floor socket under the coffee table */}
           <mesh position={[FLOOR_SOCKET.cx, 0.004, FLOOR_SOCKET.cy]}>
             <boxGeometry args={[FLOOR_SOCKET.size, 0.008, FLOOR_SOCKET.size]} />
             <meshStandardMaterial color="#8d9196" roughness={0.35} metalness={0.7} />
           </mesh>
-          {showRoof && <Exterior />}
+          <Exterior cladding={clad.color} />
           {TRIPLE_PLATES.map(p => (
             <group key={p.id} position={[p.x, 0, p.y]} rotation={[0, p.turn, 0]}>
               <SocketPlate count={TRIPLE.count} position={[0, TRIPLE.socketH, 0]} />
@@ -1284,23 +1284,19 @@ export default function Cabin3D() {
             </group>
           ))}
           <WallSwitch x={NOOK_SWITCH.x} y={NOOK_SWITCH.y} out={1} on={nookOn} onToggle={toggleNook} />
-          {showRoof && <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />}
+          <JoistPendant on={nookOn} {...NOOK_LIGHT} bay={bathroomBayNear} />
           <SwitchPlate position={[BATH_SWITCH.x, BATH_SWITCH.fromFloor, BATH_SWITCH.y]} rotation={[0, BATH_SWITCH.turn, 0]}
                        gangs={[{ on: bathOn, toggle: toggleBath }]} />
           {/* foot of the stairs: two-way switch for the hall light upstairs */}
           <WallSwitch x={STAIR_SWITCH.x} y={STAIR_SWITCH.y} out={1} on={upLights.hall} onToggle={() => toggleUpLight('hall')} />
-          {(showUp || whole) && (
-            <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid={whole} slopes={showRoof} lights={upLights} onToggleLight={toggleUpLight} /></group>
-          )}
+          <group position={[0, UP_FLOOR, 0]}><UpstairsModel solid lights={upLights} onToggleLight={toggleUpLight} /></group>
           {!walk && <Person at={personAt} />}
           </FloorTile.Provider>
         </group>
 
-        {!whole && <Grid args={[30, 30]} cellColor="#3a4050" sectionColor="#2a3040"
-              position={[0, -0.11, 0]} fadeDistance={28} infiniteGrid />}
         {walk
           ? <WalkControls cx={cx} cy={cy} switches={switches} inputRef={walkInput} isTouch={isTouch} />
-          : <OrbitCam cx={cx} cy={cy} whole={whole} />}
+          : <OrbitCam cx={cx} cy={cy} />}
       </Canvas>
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
                     justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>
@@ -1318,36 +1314,6 @@ export default function Cabin3D() {
         >
           {walk ? 'Exit walk' : 'Walk inside'}
         </button>
-        <button
-          onClick={() => setShowRoof(r => !r)}
-          style={{
-            pointerEvents: 'auto',
-            padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: showRoof ? '#9ec8e0' : 'rgba(0,0,0,0.45)',
-            color: showRoof ? '#1a1f2a' : '#cbd5e1',
-            fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
-            backdropFilter: 'blur(8px)',
-          }}
-        >
-          {showRoof ? 'Hide roof' : 'Show roof'}
-        </button>
-        {!whole && (
-          <button
-            onClick={() => setShowUp(u => !u)}
-            style={{
-              pointerEvents: 'auto',
-              padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
-              border: '1px solid rgba(255,255,255,0.15)',
-              background: showUp ? '#d9b382' : 'rgba(0,0,0,0.45)',
-              color: showUp ? '#1a1f2a' : '#cbd5e1',
-              fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
-              backdropFilter: 'blur(8px)',
-            }}
-          >
-            {showUp ? 'Hide upstairs' : 'Show upstairs'}
-          </button>
-        )}
         <button
           onClick={() => setTileIdx(i => (i + 1) % FLOOR_OPTIONS.length)}
           title="Switch floor tile"
@@ -1380,6 +1346,24 @@ export default function Cabin3D() {
                          verticalAlign: -1, background: slat.color, border: '1px solid rgba(255,255,255,0.4)' }} />
           Slats: {slat.name}
         </button>
+        {!walk && (
+          <button
+            onClick={() => setCladIdx(i => (i + 1) % CLADDING_OPTIONS.length)}
+            title="Switch the WPC color outside"
+            style={{
+              pointerEvents: 'auto',
+              padding: '7px 14px', borderRadius: 6, cursor: 'pointer',
+              border: '1px solid rgba(255,255,255,0.15)',
+              background: 'rgba(0,0,0,0.45)', color: '#cbd5e1',
+              fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600,
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, marginRight: 7,
+                           verticalAlign: -1, background: clad.color, border: '1px solid rgba(255,255,255,0.4)' }} />
+            WPC: {clad.name}
+          </button>
+        )}
       </div>
       {walk && !isTouch && (
         <div style={{
@@ -1400,7 +1384,7 @@ export default function Cabin3D() {
           ? (isTouch
               ? 'Joystick to walk · drag to look around · tap a switch to use it'
               : 'W A S D walk · ← → turn · click for mouse-look · aim at a switch & click to use · Esc to release')
-          : 'Drag to orbit · Scroll to zoom · Click the floor to move the figure'}
+          : 'Drag to orbit · Scroll to zoom'}
         {'  ·  Area ≈ '}{FLOOR_AREA.toFixed(1)} m²
       </div>
     </div>

@@ -135,8 +135,8 @@ export const TOP_WINDOW = {
   wall:      'top',
   fromRight: 1.13,
   width:     0.70,
-  height:    1.60,
-  sillHeight: 0.37,   // re-measured from the finished floor; top edge at 1.97m
+  height:    1.90,    // from a photo of the back, scaled off the beams (was 1.60) — not measured
+  sillHeight: 0.37,   // re-measured from the finished floor
   recess:    WINDOW_RECESS,
 }
 
@@ -474,11 +474,14 @@ export const BATH_DOOR_Y = [BATH_WALL - BATHROOM_DOOR.fromBottom - BATHROOM_DOOR
 // Fittings (PROPOSAL; the plumbing is not known): shower and toilet on the back
 // wall, vanity opposite, all where one can stand upright.
 export const BATH_FIT = {
-  shower: { x1: BATH.x1, x2: BATH.x1 + 1.20, y1: 0, y2: 0.90, glass: 0.55 },   // glass along the front, rest open
-  wc:     { cx: 5.20, w: 0.36, l: 0.54, box: 0.15, boxH: 1.15, boxW: 0.80 },     // wall-hung, on a boxed-in cistern
+  shower: { x1: BATH.x1, x2: BATH.x1 + 1.10, y1: 0, y2: 0.90, glass: 0.55 },   // glass along the front, rest open
+  wc:     { cx: 4.95, w: 0.36, l: 0.54, box: 0.15, boxH: 1.15, boxW: 0.70 },     // wall-hung, on a boxed-in cistern, under the window
   vanity: { x1: 4.50, x2: 5.40, d: 0.46, h: 0.80 },
   mirror: { d: 0.70, h: 1.55 },
 }
+// Window over the toilet, in the back wall. Width given; height, sill and position from a
+// photo of the back, scaled off the beams (±3cm) — not measured.
+export const BATH_WINDOW = { cx: BATH_FIT.wc.cx, width: 0.70, height: 1.00, sillHeight: 1.29, recess: WINDOW_RECESS }
 export const BATH_LIGHT = { x: 4.60, y: 1.55 }
 // The hall switch's two-way pair at the foot of the stairs, on the step wall, just in front of
 // the first tread. Height given; x read off a screenshot.
@@ -529,12 +532,29 @@ export const upHeadroom = x =>
 // slope and runs on over the terrace. All ESTIMATES, NOT MEASURED.
 export const HOUSE = {
   eave: 0.40,                          // roof foot outside the inner wall line
-  roofT: 0.18, course: 0.36,           // roof thickness / visible tile row
-  overFront: 0.90, overBack: 0.50,     // the back is not on the photo
+  roofT: 0.18,
+  overFront: 0.90, overBack: 0.85,     // back: from its own photo
   leanTo: { pitchDeg: 8, under: 3.00, t: 0.16, over: 0.30 },   // underside height at the outer wall face
 }
 export const SITE = {
   terraceX2: 10.50,                    // the photo is cut off there; at least this far
   slabTop: -0.10, slabT: 0.35,
   ground: -0.25,                       // flat for now; really a hillside, with the slab on block pillars
+}
+
+// WPC cladding on the outside walls: upright ribs. Rib sizes are typical of ribbed
+// panels, not of a chosen product.
+export const CLADDING = { rib: 0.040, gap: 0.015, thick: 0.03, bottom: -0.08 }
+export const CLADDING_OPTIONS = [
+  { name: 'Teak',       color: '#a8743f' },
+  { name: 'Walnut',     color: '#6a4a35' },
+  { name: 'Gray',       color: '#8f8d88' },
+  { name: 'Anthracite', color: '#44484b' },
+]
+
+// Roof covering. Main roof: black beaver-tail tiles, two rounded tongues in one piece
+// (product picture). Terrace roof only: plain black sheet metal with standing seams. Sizes are typical ones, not from a data sheet.
+export const ROOFING = {
+  tile:  { color: '#2c2e31', w: 0.15, course: 0.34 },    // one tongue × visible row
+  sheet: { color: '#2a2c2f', w: 0.50, seam: 0.03 },       // panel width × seam height
 }

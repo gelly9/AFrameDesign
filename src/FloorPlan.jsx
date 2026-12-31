@@ -5,7 +5,7 @@ import {
   STEP_W_MEASURED, BATH_WALL_MEASURED, ENTRANCE_RIGHT_MEASURED, isOff, measuredLabel,
   STUD_SIZE, STUDS as RAW_STUDS, FLOOR_AREA,
   STAIR, STAIR_X1, STAIR_X2, STAIR_Y1, STAIR_Y2,
-  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, COAT_RACK, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, KITCHEN,
+  WALL_THICK, STEP_WALL_THICK, BATH_WALL, DINING, BAR, COUCH, COAT_RACK, BEAMS, TV, FLOOR_SOCKET, STAIR_SWITCH, TRIPLE, TRIPLE_PLATES, COUNTER_SOCKET, STAIR_SOCKET, BACK_SOCKET, TV_SOCKET, STAIR_RAIL, NOOK_SWITCH, NOOK_LIGHT, BATH_SWITCH, BATH, BATH_WINDOW, KITCHEN,
 } from './cabinData.js'
 import Kitchen from './Kitchen'
 import DiningTable, { CHAIR_TUCK } from './DiningTable'   // kept for later; bar is used instead
@@ -310,6 +310,7 @@ export default function FloorPlan() {
         <g stroke="#fff" strokeWidth={WALL_W}>
           <line x1={ex1} y1={ey} x2={ex2} y2={ey} />
           <line x1={px(WIN2_X1)} y1={py(0)} x2={px(WIN2_X2)} y2={py(0)} />
+          <line x1={px(BATH_WINDOW.cx - BATH_WINDOW.width / 2)} y1={py(0) - WALL_W / 4} x2={px(BATH_WINDOW.cx + BATH_WINDOW.width / 2)} y2={py(0) - WALL_W / 4} strokeWidth={WALL_W / 2} />
           <line x1={wx} y1={wy1} x2={wx} y2={wy2} />
           <line x1={px(W_BOTTOM)} y1={py(TDOOR_TOP)} x2={px(W_BOTTOM)} y2={py(TDOOR_BOT)} />
           <line x1={px(W_TOP)} y1={py(BDOOR_Y1)} x2={px(W_TOP)} y2={py(BDOOR_Y2)} />
@@ -350,11 +351,11 @@ export default function FloorPlan() {
         })()}
 
         {/* Window — top wall (band outward, -y) */}
-        {(() => {
-          const wx1 = px(WIN2_X1), wx2 = px(WIN2_X2), wy = py(0)
+        {[[WIN2_X1, WIN2_X2], [BATH_WINDOW.cx - BATH_WINDOW.width / 2, BATH_WINDOW.cx + BATH_WINDOW.width / 2]].map(([x1, x2]) => {
+          const wx1 = px(x1), wx2 = px(x2), wy = py(0)
           const rec = TOP_WINDOW.recess * SCALE
           return (
-            <g>
+            <g key={x1}>
               <rect x={wx1} y={wy - rec} width={wx2 - wx1} height={rec} fill="#f0ebe0" />
               <rect x={wx1} y={wy - BAND} width={wx2 - wx1} height={BAND - rec}
                     fill="rgba(147,210,235,0.4)" stroke={C.opening} strokeWidth={1.5} />
@@ -362,7 +363,7 @@ export default function FloorPlan() {
                     stroke={C.opening} strokeWidth={1} />
             </g>
           )
-        })()}
+        })}
 
         {/* Window — right wall (band outward, +x) */}
         <rect x={wx} y={wy1} width={RIGHT_WINDOW.recess * SCALE} height={wy2 - wy1} fill="#f0ebe0" />
@@ -611,6 +612,7 @@ export default function FloorPlan() {
         <HDim x1m={ENT_LEFT} x2m={ENT_LEFT + ENT_WIDTH} ym={H_LEFT} label={`${ENT_WIDTH.toFixed(2)} m`} above={false} gap={62} color={C.opening} />
         <HDim x1m={ENT_LEFT + ENT_WIDTH} x2m={W_BOTTOM} ym={H_LEFT} label={`${measuredLabel(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT)} m`} above={false} gap={62}
               color={isOff(ENTRANCE_RIGHT_MEASURED, ENT_RIGHT) ? C.bad : C.opening} />
+        <HDim x1m={BATH_WINDOW.cx - BATH_WINDOW.width / 2} x2m={BATH_WINDOW.cx + BATH_WINDOW.width / 2} ym={0} label={`${BATH_WINDOW.width.toFixed(2)} m`} above gap={27} color={C.opening} />
         {/* Bathroom, inside (follows from the walls around it) */}
         <HDim x1m={BATH.x1} x2m={BATH.x2} ym={0} label={`${(BATH.x2 - BATH.x1).toFixed(2)} m`} above gap={86} />
         <VDim xm={BATH.x2} y1m={BATH.y1} y2m={BATH.y2} label={`${(BATH.y2 - BATH.y1).toFixed(2)} m`} side="right" gap={62} />

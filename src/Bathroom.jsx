@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import {
   W_TOP, WALL_THICK, WALL_HEIGHT, JOIST_BOTTOM, KNEE_WALL_HEIGHT, ROOF_PITCH_DEG,
-  BATH as B, BATH_FIT as F, BATH_DOOR_Y, BATHROOM_DOOR, FLOOR_OPTIONS,
+  BATH as B, BATH_FIT as F, BATH_WINDOW as BW, BATH_DOOR_Y, BATHROOM_DOOR, FLOOR_OPTIONS,
 } from './cabinData.js'
 import { floorTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
@@ -32,8 +32,8 @@ const Glass = props => (
   </Box>
 )
 
-// Floor, outer back wall, low vertical wall and (with the roof) slope and ceiling.
-function Shell({ tile, opacity, roof, onPick }) {
+// Floor, outer back wall, low vertical wall, slope and ceiling.
+function Shell({ tile, opacity, onPick }) {
   const floor = useMemo(() => {
     const s = rect(W_TOP, BATH_DOOR_Y[0], B.x1, BATH_DOOR_Y[1])      // through the doorway
     return new THREE.ExtrudeGeometry([rect(B.x1, B.y1, B.x2, B.y2), s], { depth: 0.10, bevelEnabled: false })
@@ -42,6 +42,8 @@ function Shell({ tile, opacity, roof, onPick }) {
     const xo = B.x2 + WALL_THICK, eave = B.x2 + 0.40
     const s = new THREE.Shape([[B.x1, 0], [xo, 0], [xo, (eave - xo) * TAN - 0.25], [eave - (WALL_HEIGHT + 0.25) / TAN, WALL_HEIGHT], [B.x1, WALL_HEIGHT]]
       .map(p => new THREE.Vector2(...p)))
+    const wl = BW.cx - BW.width / 2, wr = BW.cx + BW.width / 2, top = BW.sillHeight + BW.height
+    s.holes.push(new THREE.Path([[wl, BW.sillHeight], [wr, BW.sillHeight], [wr, top], [wl, top]].map(p => new THREE.Vector2(...p))))
     return new THREE.ExtrudeGeometry(s, { depth: WALL_THICK, bevelEnabled: false })
   }, [])
   const paint = <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={THREE.DoubleSide} />
@@ -56,17 +58,13 @@ function Shell({ tile, opacity, roof, onPick }) {
       <mesh position={[B.x2 + T / 2, KNEE_WALL_HEIGHT / 2 - 0.05, MID]} castShadow receiveShadow>
         <boxGeometry args={[T, KNEE_WALL_HEIGHT + 0.10, LEN]} />{paint}
       </mesh>
-      {roof && (
-        <>
-          <mesh position={[(B.x2 + FLAT_X2) / 2 + Math.sin(ang) * T / 2, (KNEE_WALL_HEIGHT + JOIST_BOTTOM) / 2 + Math.cos(ang) * T / 2, MID]}
-                rotation={[0, 0, -ang]} castShadow receiveShadow>
-            <boxGeometry args={[Math.hypot(run, rise), T, LEN]} />{paint}
-          </mesh>
-          <mesh position={[(B.x1 + FLAT_X2) / 2, JOIST_BOTTOM + T / 2, MID]} castShadow receiveShadow>
-            <boxGeometry args={[FLAT_X2 - B.x1, T, LEN]} />{paint}
-          </mesh>
-        </>
-      )}
+      <mesh position={[(B.x2 + FLAT_X2) / 2 + Math.sin(ang) * T / 2, (KNEE_WALL_HEIGHT + JOIST_BOTTOM) / 2 + Math.cos(ang) * T / 2, MID]}
+            rotation={[0, 0, -ang]} castShadow receiveShadow>
+        <boxGeometry args={[Math.hypot(run, rise), T, LEN]} />{paint}
+      </mesh>
+      <mesh position={[(B.x1 + FLAT_X2) / 2, JOIST_BOTTOM + T / 2, MID]} castShadow receiveShadow>
+        <boxGeometry args={[FLAT_X2 - B.x1, T, LEN]} />{paint}
+      </mesh>
     </group>
   )
 }
@@ -186,10 +184,10 @@ function Vanity() {
 }
 
 // Everything in plan coords; render inside Cabin3D's centered group.
-export default function Bathroom({ tile, opacity, roof, onPick }) {
+export default function Bathroom({ tile, opacity, onPick }) {
   return (
     <group>
-      <Shell tile={tile} opacity={opacity} roof={roof} onPick={onPick} />
+      <Shell tile={tile} opacity={opacity} onPick={onPick} />
       <Door />
       <Merged>
         <Shower />

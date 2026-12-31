@@ -47,7 +47,7 @@ Dimensions are drawn to **centerlines** (e.g. studs are dimensioned to their cen
 
 - `App.jsx` holds the `plan` / `3d` tab state.
 - `FloorPlan.jsx`: self-contained SVG. Reusable `HDim`/`VDim` dimension components, color-coded by type (wall=gray, opening=blue, stud=brown). The SVG uses a `viewBox` with `width="100%"` so it scales responsively on mobile — preserve this when editing the `<svg>` element.
-- `Cabin3D.jsx`: `<Canvas>` with OrbitControls. Walls are semi-transparent. **Click the floor to move the 1.80m scale figure** (`handlePick` → `insideRoom` point-in-polygon constraint). Fixed furniture and structure sit inside `<Merged>` (`src/Merged.jsx`), which joins look-alike meshes to save draw calls: keep lamps and moving parts outside it, and extend its `rev` when something inside can change.
+- `Cabin3D.jsx`: `<Canvas>` with OrbitControls, showing the whole house (`Exterior.jsx` is the roof, cladding and site). **Click the floor (through the glass) to move the 1.80m scale figure** (`handlePick` → `insideRoom` point-in-polygon constraint). Fixed furniture and structure sit inside `<Merged>` (`src/Merged.jsx`), which joins look-alike meshes to save draw calls: keep lamps and moving parts outside it, and extend its `rev` when something inside can change.
 
 react-three-fiber/drei versions are pinned to the v8/v9 line for React 18 compatibility — do not bump to v9/v10 (those require React 19).
 
