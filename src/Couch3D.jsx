@@ -1,4 +1,7 @@
-import { RoundedBox } from '@react-three/drei'
+import { useMemo } from 'react'
+import * as THREE from 'three'
+import { pillow } from './Bedding'
+import { weaveTexture } from './floorTiles'
 import { COUCH as C } from './cabinData.js'
 import { TrueColorMaterial } from './materials'
 
@@ -8,20 +11,56 @@ const CUSHION_H = 0.12       // seat top at 0.44m
 const ARM_H = 0.58
 const LEG   = '#a9773f'
 
+const Cloth = ({ color }) => (
+  <TrueColorMaterial map={weaveTexture()} bumpMap={weaveTexture()} bumpScale={1.2} color={bright(color)} roughness={0.95} />
+)
+const bright = c => new THREE.Color(c).multiplyScalar(1.5)        // the weave takes as much away again
+
+// Texture in meters on every side of a shape, seen square on.
+function cover(g) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [n.getX(i), n.getY(i), n.getZ(i)].map(Math.abs)
+    uv.set(y >= x && y >= z ? [p.getX(i), p.getZ(i)] : x >= z ? [p.getZ(i), p.getY(i)] : [p.getX(i), p.getY(i)], i * 2)
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return g
+}
+
+// Upholstered block: rounded by r, its top arched by `crown`.
+function padded(w, h, d, r, crown) {
+  const g = new THREE.BoxGeometry(2, 2, 2, 20, 8, 20), p = g.attributes.position, n = g.attributes.normal
+  const v = new THREE.Vector3(), inner = new THREE.Vector3(), half = [w / 2, h / 2, d / 2]
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    const [a, b] = [Math.sin(v.x * Math.PI / 2), Math.sin(v.z * Math.PI / 2)]            // denser towards the edges
+    v.set(a, Math.sin(v.y * Math.PI / 2), b)
+    for (let k = 0; k < 3; k++) {
+      const q = v.getComponent(k) * half[k]
+      v.setComponent(k, q); inner.setComponent(k, Math.max(r - half[k], Math.min(half[k] - r, q)))
+    }
+    v.sub(inner).normalize()
+    const up = Math.max(0, v.y) * crown, nx = v.x + up * 4 * a ** 3 * (1 - b ** 4) / half[0], nz = v.z + up * 4 * b ** 3 * (1 - a ** 4) / half[2]
+    p.setXYZ(i, inner.x + v.x * r, inner.y + v.y * r + up * (1 - a ** 4) * (1 - b ** 4), inner.z + v.z * r)
+    inner.set(nx, v.y, nz).normalize()
+    n.setXYZ(i, inner.x, inner.y, inner.z)
+  }
+  return cover(g)
+}
+
 // Box between two plan corners, from height h1 to h2.
-function Part({ x1, y1, x2, y2, h1, h2, color, r = 0 }) {
-  const args = [x2 - x1, h2 - h1, y2 - y1], position = [(x1 + x2) / 2, (h1 + h2) / 2, (y1 + y2) / 2]
-  const paint = <TrueColorMaterial color={color} roughness={0.9} />
-  return r
-    ? <RoundedBox args={args} radius={r} smoothness={3} position={position} castShadow receiveShadow>{paint}</RoundedBox>
-    : <mesh position={position} castShadow receiveShadow><boxGeometry args={args} />{paint}</mesh>
+function Part({ x1, y1, x2, y2, h1, h2, color, r = 0, crown = 0 }) {
+  const size = [x2 - x1, h2 - h1, y2 - y1]
+  const g = useMemo(() => r ? padded(...size, r, crown) : cover(new THREE.BoxGeometry(...size)), [...size, r, crown])
+  return <mesh geometry={g} position={[(x1 + x2) / 2, (h1 + h2) / 2, (y1 + y2) / 2]} castShadow receiveShadow><Cloth color={color} /></mesh>
 }
 
 function Pillow({ position, rotation, color }) {
+  const sides = useMemo(() => pillow(0.44, 0.44, 0.17).map(cover), [])
   return (
-    <RoundedBox args={[0.42, 0.42, 0.12]} radius={0.055} smoothness={3} position={position} rotation={rotation} castShadow>
-      <meshStandardMaterial color={color} roughness={0.95} />
-    </RoundedBox>
+    <group position={position} rotation={rotation}>
+      {sides.map((g, i) => <mesh key={i} geometry={g} castShadow receiveShadow><Cloth color={color} /></mesh>)}
+    </group>
   )
 }
 
@@ -31,7 +70,7 @@ export default function Couch3D() {
   const xi = x2 - d, yi = y1 + d                      // the inner corner
   const G = 0.012                                     // half the gap between cushions
   const longW = (xi - x1 - armW) / longSeats, shortW = (y2 - armW - yi) / shortSeats
-  const cushion = { h1: SEAT, h2: SEAT + CUSHION_H, color: fabric, r: 0.03 }
+  const cushion = { h1: SEAT, h2: SEAT + CUSHION_H, color: fabric, r: 0.035, crown: 0.022 }
   return (
     <group>
       {[[x1, y1], [x1, yi], [x2, y1], [x2, y2], [xi, y2]].map(([x, y], i) => (

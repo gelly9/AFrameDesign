@@ -5,6 +5,7 @@ import {
   ROOF_PITCH_DEG, UP_FLOOR, UP_CEILING, UPSTAIRS as U, HOUSE as H, SITE, PLACE,
   CLADDING as C, ROOFING, TERRACE_DOOR, RIGHT_WINDOW, TOP_WINDOW, BATH_WINDOW as BW, W_TOP,
 } from './cabinData.js'
+import { GLASS } from './Glass'
 import { TrueColorMaterial, WhitePaint, LAMPLESS, SPOTLESS } from './materials'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { claddingTexture, beaverTailTexture } from './floorTiles'
@@ -274,7 +275,7 @@ export function Twin({ cladding }) {
   if (!terrain) return null
   const { cx, cy, turnDeg } = PLACE.twin
   const y0 = terrain.at(cx - MID, cy - H_LEFT / 2) - SITE.ground
-  const pane = <meshStandardMaterial color="#a9bcc6" transparent opacity={0.16} roughness={0.08} metalness={0.2} depthWrite={false} />
+  const pane = <primitive object={GLASS} attach="material" />
   const frame = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} {...LAMPLESS} />
   const xr = W_BOTTOM + WALL_THICK, ceil = UP_FLOOR + UP_CEILING, half = h => U.width / 2 - h / TAN
   const gable = [[U.x1, UP_FLOOR], [U.x2, UP_FLOOR], [MID + U.ceilingW / 2, ceil], [MID - U.ceilingW / 2, ceil]]

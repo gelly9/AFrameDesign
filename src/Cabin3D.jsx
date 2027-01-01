@@ -18,9 +18,12 @@ import Bar3D from './Bar3D'
 import Couch3D from './Couch3D'
 import CoffeeTable3D from './CoffeeTable3D'
 import { floorTexture, oakTexture } from './floorTiles'
-import { TrueColorMaterial, WhitePaint } from './materials'
+import { TrueColorMaterial, WhitePaint, TONES } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
+import { FpsCounter, FpsLabel } from './Fps'
+import { Timber, grain } from './Wood'
+import { GLASS, tintedGlass } from './Glass'
 import { shadowsChanged, onShadowsChanged, useShadowsOf } from './redraw'
 import sunsetUrl from './assets/sunset.hdr?url'
 import CoatRack from './CoatRack'
@@ -189,7 +192,6 @@ const THICK = WALL_THICK   // 0.20m, built outward from the interior line
 
 // Shared structural timber color — studs, tie beams and all joists.
 // Change this one value to recolor the whole timber frame.
-const TIMBER = '#b5793f'   // honey-stained pine, matched to a site photo
 
 // Open or shut, for walking through; set by the door itself.
 const terraceDoor = { open: false }
@@ -308,14 +310,7 @@ function Opening({ op, w, cx, cy, depth = THICK + 0.05, panelDepth = depth }) {
   const pane = (
       <mesh position={[cx, cy, 0]}>
         <boxGeometry args={op.swing ? [w - 2 * barT, h - 2 * barT, 0.02] : [w, h, panelDepth]} />
-        <meshStandardMaterial
-          color={op.tint ? '#1b2023' : isGlass ? '#a9bcc6' : '#4a3925'}
-          metalness={isGlass ? 0.2 : 0}
-          roughness={isGlass ? 0.08 : 0.7}
-          transparent={isGlass}
-          opacity={op.tint || (isGlass ? 0.16 : 1)}
-          depthWrite={!isGlass}
-        />
+        {isGlass ? <primitive object={op.tint ? tintedGlass(op.tint) : GLASS} attach="material" /> : <meshStandardMaterial color="#4a3925" roughness={0.7} />}
       </mesh>
   )
   return (
@@ -534,13 +529,9 @@ function Staircase() {
   const TREAD_T = TREAD.thick
   const STEEL = SLAT_OPTIONS.find(o => o.name === 'Black').color   // same black as the slats
   // each tread a different cut of the board, grain along the step on every face
-  const treads = useMemo(() => Array.from({ length: nSteps }, (_, i) => {
-    const g = new THREE.BoxGeometry(STAIR.treadDepth + TREAD.overhang, TREAD_T, STAIR.width)
-    const p = g.attributes.position, n = g.attributes.normal
-    for (let k = 0; k < p.count; k++)
-      g.attributes.uv.setXY(k, (Math.abs(n.getX(k)) > 0.5 ? p.getY(k) : p.getX(k)) + i * 0.137, p.getZ(k) + i * 0.31)
-    return g
-  }), [])
+  const treads = useMemo(() => Array.from({ length: nSteps }, (_, i) => (
+    grain(new THREE.BoxGeometry(STAIR.treadDepth + TREAD.overhang, TREAD_T, STAIR.width), 2, i)
+  )), [])
 
   // Central inclined steel spine: bottom-right (floor) → top-left (upper floor)
   const x1 = STAIR_X2, x2 = STAIR_X1
@@ -620,29 +611,21 @@ function Person({ at }) {
 }
 
 // Plain square timber post, floor to the underside of the tie beam.
-function Stud({ x, z }) {
-  return (
-    <mesh position={[x, STUD_HEIGHT / 2, z]} castShadow receiveShadow>
-      <boxGeometry args={[STUD_SIZE, STUD_HEIGHT, STUD_SIZE]} />
-      <meshStandardMaterial color={TIMBER} roughness={0.85} />
-    </mesh>
-  )
+function Stud({ x, z, cut }) {
+  return <Timber position={[x, STUD_HEIGHT / 2, z]} size={[STUD_SIZE, STUD_HEIGHT, STUD_SIZE]} cut={cut} />
 }
 
 function Studs() {
-  return STUDS.map(s => {
+  return STUDS.map((s, i) => {
     const [wx, wz] = toWorld([s.cx, s.cy])
-    return <Stud key={s.id} x={wx} z={wz} />
+    return <Stud key={s.id} x={wx} z={wz} cut={i} />
   })
 }
 
 // 20×20cm tie beams sitting on top of the studs, running front-to-back.
 function TieBeams() {
-  return BEAMS.map(b => (
-    <mesh key={b.id} position={[b.x, STUD_HEIGHT + b.height / 2, (b.y1 + b.y2) / 2]} castShadow receiveShadow>
-      <boxGeometry args={[b.width, b.height, b.y2 - b.y1]} />
-      <meshStandardMaterial color={TIMBER} roughness={0.75} />
-    </mesh>
+  return BEAMS.map((b, i) => (
+    <Timber key={b.id} position={[b.x, STUD_HEIGHT + b.height / 2, (b.y1 + b.y2) / 2]} size={[b.width, b.height, b.y2 - b.y1]} cut={i + 4} />
   ))
 }
 
@@ -659,10 +642,7 @@ function CrossJoists() {
   return (
     <group>
       {joistYs().map((y, i) => (
-        <mesh key={i} position={[xMid, cY, y]} castShadow receiveShadow>
-          <boxGeometry args={[len, JOIST.height, JOIST.width]} />
-          <meshStandardMaterial color={TIMBER} roughness={0.8} />
-        </mesh>
+        <Timber key={i} position={[xMid, cY, y]} size={[len, JOIST.height, JOIST.width]} cut={i + 7} />
       ))}
     </group>
   )
@@ -733,15 +713,9 @@ function HallJoists() {
   const south = joistYs().at(-1) - JOIST.width / 2
   return (
     <group>
-      <mesh position={[x2 + T / 2, cY, (STEP_Y + south) / 2]} castShadow receiveShadow>
-        <boxGeometry args={[T, JOIST.height, south - STEP_Y]} />
-        <meshStandardMaterial color={TIMBER} roughness={0.8} />
-      </mesh>
-      {JOIST_YS.filter(y => y > STEP_Y && y < STAIR_Y2).map(y => (
-        <mesh key={y} position={[(x1 + x2) / 2, cY, y]} castShadow receiveShadow>
-          <boxGeometry args={[x2 - x1, JOIST.height, JOIST.width]} />
-          <meshStandardMaterial color={TIMBER} roughness={0.8} />
-        </mesh>
+      <Timber position={[x2 + T / 2, cY, (STEP_Y + south) / 2]} size={[T, JOIST.height, south - STEP_Y]} cut={31} />
+      {JOIST_YS.filter(y => y > STEP_Y && y < STAIR_Y2).map((y, i) => (
+        <Timber key={y} position={[(x1 + x2) / 2, cY, y]} size={[x2 - x1, JOIST.height, JOIST.width]} cut={i + 32} />
       ))}
     </group>
   )
@@ -754,10 +728,7 @@ function BathroomJoists() {
   return (
     <group>
       {bathroomJoistYs().map((y, i) => (
-        <mesh key={i} position={[xMid, cY, y]} castShadow receiveShadow>
-          <boxGeometry args={[len, JOIST.height, JOIST.width]} />
-          <meshStandardMaterial color={TIMBER} roughness={0.8} />
-        </mesh>
+        <Timber key={i} position={[xMid, cY, y]} size={[len, JOIST.height, JOIST.width]} cut={i + 20} />
       ))}
     </group>
   )
@@ -835,7 +806,7 @@ function KitchenBeam({ x, z, h, on }) {
     <>
       {on && <primitive object={target} />}
       <Spot on={on} name="kitchen" position={[x, h, z]} target={target}
-        angle={0.78} penumbra={0.7} intensity={30} distance={6} color="#ffe6c0" />
+        angle={0.78} penumbra={1} intensity={22} distance={6} color="#ffeccf" />
     </>
   )
 }
@@ -903,7 +874,7 @@ function JoistPendant({ on, name, cx, cy, coneBottom = 1.60 }) {
         <meshStandardMaterial color="#fff4dc"
           emissive={on ? '#ffd98a' : '#3a3a3a'} emissiveIntensity={on ? 2 : 0} toneMapped={false} />
       </mesh>
-      <Lamp on={on} name={name} position={[cx, coneBottom, y]} intensity={9} distance={7} color="#ffe6b8" />
+      <Lamp on={on} name={name} position={[cx, coneBottom, y]} intensity={7.5} distance={7} color="#ffebcb" />
     </group>
   )
 }
@@ -1290,7 +1261,7 @@ export default function Cabin3D() {
 
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
-      <Canvas shadows frameloop="demand" dpr={[1, walk || night ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42, far: 60000 }}>
+      <Canvas shadows gl={TONES} frameloop="demand" dpr={[1, walk || night ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42, far: 60000 }}>
         <Surroundings night={night} />
         <Environment files={sunsetUrl} />
 
@@ -1304,7 +1275,7 @@ export default function Cabin3D() {
           <KneeWall opacity={1} />
           <SlopeLining opacity={1} />
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
-          <RecessedOpening op={BATH_WINDOW_OP} outward={-1} />
+          <group name="mirrored"><RecessedOpening op={BATH_WINDOW_OP} outward={-1} /></group>
           <RecessedOpening op={ENTRANCE_OP} outward={1} />
           <Merged rev={`${slat.color}`}>
             <Studs />
@@ -1333,7 +1304,7 @@ export default function Cabin3D() {
                   out={seg.out} thick={seg.thick} ext={seg.ext} opacity={1}
                   openings={OPENINGS.filter(o => o.wall === seg.id)} />
           ))}
-          <Bathroom tile={tile} opacity={1} onPick={handlePick} />
+          <Bathroom tile={tile} opacity={1} onPick={handlePick} night={night} />
           <CeilingLight name="bath" position={[BATH_LIGHT.x, JOIST_BOTTOM, BATH_LIGHT.y]} on={night} />
           <DrywallCeiling />
           <BathroomDrywall />
@@ -1368,10 +1339,12 @@ export default function Cabin3D() {
 
         <StillShadows night={night} walk={walk} />      {/* after the lamps */}
         <NightReady />
+        <FpsCounter />
         {walk
           ? <WalkControls cx={cx} cy={cy} inputRef={walkInput} isTouch={isTouch} night={night} />
           : <OrbitCam cx={cx} cy={cy} night={night} />}
       </Canvas>
+      <FpsLabel />
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
                     justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>
         <button

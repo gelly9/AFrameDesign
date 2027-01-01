@@ -208,6 +208,32 @@ const block = (o, rand, c) => {
   c.setScalar(0.85 + rand(3) * 0.15)
 }
 
+// The meadow near the house: blades of grass, in patches much larger than the texture so
+// that it does not show its repeats, turning into the picture of the land farther out.
+function meadowShader(lamps, picture, R1) {
+  return {
+    onBeforeCompile: shader => {
+      lamps.onBeforeCompile(shader)
+      shader.uniforms.picture = { value: picture }
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform sampler2D picture;\nvoid main() {')
+        .replace('#include <map_fragment>', `
+  vec3 grass = texture2D( map, vMapUv ).rgb;
+  vec3 patches = textureLod( map, mat2( 0.8, -0.6, 0.6, 0.8 ) * vMapUv * 0.17, 5.0 ).rgb, mean = textureLod( map, vMapUv, 10.0 ).rgb;
+  vec3 broad = textureLod( map, mat2( 0.3, 0.95, -0.95, 0.3 ) * vMapUv * 0.045, 6.0 ).rgb;
+  grass *= pow( patches / mean, vec3( 1.6 ) ) * pow( broad / mean, vec3( 1.6 ) );
+  vec2 at = vMapUv * 6.0; float away = length( at );
+  if ( away > 58.0 ) {
+    vec2 uv = vec2( fract( atan( at.y, at.x ) / ${TAU.toFixed(6)} + 1.0 ), 1.0 - log( max( away, ${MAP_R0.toFixed(1)} ) / ${MAP_R0.toFixed(1)} ) / ${Math.log(R1 / MAP_R0).toFixed(6)} );
+    grass = mix( grass, textureLod( picture, uv, 0.0 ).rgb, smoothstep( 58.0, 74.0, away ) );
+  }
+  diffuseColor.rgb *= grass;`)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= grass;')
+    },
+    customProgramCacheKey: () => 'meadow' + lamps.customProgramCacheKey(),
+  }
+}
+
 const LAMP_REACH = 13        // m from the middle of the house; no lamp shines farther
 
 export default function Terrain({ terrain, night }) {
@@ -231,6 +257,7 @@ export default function Terrain({ terrain, night }) {
     t.anisotropy = 8
     return t
   }, [])
+  const meadow = useMemo(() => [meadowShader(SPOTLESS, map, terrain.R1), meadowShader(LAMPLESS, map, terrain.R1)], [map, terrain])
   const shapes = useMemo(() => ({
     tree: mergeGeometries([[0, 4.6, 0, 3.6], [1.6, 7.2, 0.6, 2.7], [-1.3, 6.6, -1.0, 2.6]].map(([x, y, z, s]) =>
       ragged(new THREE.IcosahedronGeometry(s, 1)).translate(x, y, z))),
@@ -241,11 +268,11 @@ export default function Terrain({ terrain, night }) {
   return (
     <>
       {night && <TownLights terrain={terrain} />}
-      <mesh geometry={near} receiveShadow raycast={() => null}>
-        <TrueColorMaterial attach="material-0" map={grassTexture()} fill={0.25} roughness={1} {...SPOTLESS} />
-        <TrueColorMaterial attach="material-1" map={grassTexture()} fill={0.25} roughness={1} {...LAMPLESS} />
+      <mesh name="mirrored" geometry={near} receiveShadow raycast={() => null}>
+        <TrueColorMaterial attach="material-0" map={grassTexture()} fill={0.25} roughness={1} {...meadow[0]} />
+        <TrueColorMaterial attach="material-1" map={grassTexture()} fill={0.25} roughness={1} {...meadow[1]} />
       </mesh>
-      <mesh geometry={far} raycast={() => null}><TrueColorMaterial map={map} fill={0.25} roughness={1} {...LAMPLESS} /></mesh>
+      <mesh name="mirrored" geometry={far} raycast={() => null}><TrueColorMaterial map={map} fill={0.25} roughness={1} {...LAMPLESS} /></mesh>
       <Many geometry={shapes.tree} at={terrain.at} list={terrain.trees} place={tree}><TrueColorMaterial color="#42592f" fill={0.15} roughness={1} {...LAMPLESS} /></Many>
       <Neighbors at={terrain.at} />
       <Many geometry={shapes.block} at={terrain.at} list={blocks} place={block}><TrueColorMaterial color="#e6e0d4" fill={0.2} roughness={1} {...LAMPLESS} /></Many>

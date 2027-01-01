@@ -40,7 +40,7 @@ const band = (z1, z2, lift) => surface(90, 60, (u, v) => {
 })
 
 // Plump pillow standing in the x–y plane, corners slightly drawn in.
-function pillow(w, h, t) {
+export function pillow(w, h, t) {
   const side = s => surface(36, 36, (u, v) => {
     const a = (u * 2 - 1) * s, b = 1 - v * 2
     const x = a * (1 - 0.07 * b * b), y = b * (1 - 0.07 * a * a)

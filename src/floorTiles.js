@@ -144,35 +144,40 @@ export function claddingTexture(color, { rib, gap }) {
 }
 
 // Beaver-tail roof tiles: rounded lower ends, the row below showing between them. One
-// repeat is 8 tongues wide and one row long, eave side at the bottom. The caller's UVs
-// are in meters across and in rows down the slope.
+// repeat is 8 tongues wide and 4 rows long, every other row shifted by half a tongue, eave
+// side at the bottom. The caller's UVs are in meters across and in rows down the slope.
 export function beaverTailTexture(t) {
   if (cache.beaver) return cache.beaver
-  const N = 8
+  const N = 8, ROWS = 4
   const W = 1024, H = 512
   const canvas = document.createElement('canvas')
-  canvas.width = W; canvas.height = H
+  canvas.width = W; canvas.height = H * ROWS
   const g = canvas.getContext('2d'), p = W / N, rand = rng(5)
   const base = new THREE.Color(t.color), round = H * 0.17
   g.fillStyle = `#${base.clone().multiplyScalar(0.3).getHexString()}`     // in the shade of the tile above
-  g.fillRect(0, 0, p * N, H)
-  for (let i = 0; i < N; i++) {
-    const x = i * p + 2, w = p - 4, y = H - 6 - round
+  g.fillRect(0, 0, W, H * ROWS)
+  for (let row = 0; row < ROWS; row++) {
+  g.save(); g.translate(0, row * H)
+  const tones = Array.from({ length: N }, () => 0.78 + rand() * 0.5)
+  for (let i = -1; i < N; i++) {
+    const x = (i + (row % 2) / 2) * p + 2, w = p - 4, y = H - 6 - round
     g.beginPath()
     g.moveTo(x, 0); g.lineTo(x, y)
     g.bezierCurveTo(x + w * 0.08, y + round * 1.3, x + w * 0.92, y + round * 1.3, x + w, y)
     g.lineTo(x + w, 0); g.closePath()
-    g.fillStyle = `#${base.clone().multiplyScalar(0.9 + rand() * 0.25).getHexString()}`
+    g.fillStyle = `#${base.clone().multiplyScalar(tones[(i + N) % N]).getHexString()}`
     g.fill()
     g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 4; g.stroke()   // edge catching the light
   }
   const shade = g.createLinearGradient(0, 0, 0, H * 0.12)
   shade.addColorStop(0, 'rgba(0,0,0,0.6)'); shade.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = shade; g.fillRect(0, 0, p * N, H * 0.12)
+  g.fillStyle = shade; g.fillRect(0, 0, W, H * 0.12)
+  g.restore()
+  }
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(1 / (N * t.w), 1)
+  tex.repeat.set(1 / (N * t.w), 1 / ROWS)
   tex.anisotropy = 16
   return (cache.beaver = tex)
 }
@@ -246,6 +251,71 @@ export function oakTexture(color) {
   tex.repeat.set(1 / 0.6, 1 / 1.2)
   tex.anisotropy = 8
   return (cache[key] = tex)
+}
+
+// Sawn pine: soft growth lines that bend round the knots. One repeat is 0.6 m across × 2.4 m along.
+export function pineTexture(color) {
+  const key = `pine${color}`
+  if (cache[key]) return cache[key]
+  const W = 512, H = 2048
+  const canvas = document.createElement('canvas')
+  canvas.width = W; canvas.height = H
+  const g = canvas.getContext('2d'), rand = rng(29)
+  g.fillStyle = color
+  g.fillRect(0, 0, W, H)
+  const wrap = (d, n) => d - Math.round(d / n) * n
+  const knots = Array.from({ length: 9 }, (_, i) => ({ x: (i * 0.381 % 1) * W, y: (i + 0.2 + rand() * 0.6) / 9 * H, r: 5 + rand() * 7 }))
+  const line = (x0, amp, phase, width, style) => {
+    g.strokeStyle = style; g.lineWidth = width
+    for (const shift of [-W, 0, W]) {
+      g.beginPath()
+      for (let y = 0; y <= H; y += 8) {
+        let x = x0 + Math.sin(y / H * 2 * Math.PI + phase) * amp + Math.sin(y / H * 8 * Math.PI + phase * 3) * amp * 0.25
+        for (const k of knots) {
+          const dx = wrap(x - k.x, W), dy = wrap(y - k.y, H)
+          if (Math.abs(dy) < k.r * 9) x += Math.sign(dx || 1) * k.r * 1.25 * Math.exp(-Math.abs(dx) / (k.r * 2.2) - (dy / (k.r * 2.8)) ** 2)
+        }
+        g.lineTo(x + shift, y)
+      }
+      g.stroke()
+    }
+  }
+  for (let i = 0; i < 9; i++) line(rand() * W, 12, rand() * 6, 30 + rand() * 50, rand() < 0.5 ? 'rgba(90,40,8,0.07)' : 'rgba(255,225,170,0.09)')
+  for (let x = 0; x < W; x += 5 + rand() * 9) line(x, 9, 1 + Math.sin(x / W * 2 * Math.PI) * 0.5, 0.8 + rand() * 1.8, `rgba(112,62,14,${0.12 + rand() * 0.20})`)
+  for (const k of knots) for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) {
+    const x = k.x + dx, y = k.y + dy, c = g.createRadialGradient(x, y, 0, x, y, k.r)
+    c.addColorStop(0, 'rgba(58,26,8,0.85)'); c.addColorStop(0.6, 'rgba(84,40,13,0.75)')
+    c.addColorStop(0.85, 'rgba(50,22,7,0.7)'); c.addColorStop(1, 'rgba(70,32,10,0)')
+    g.fillStyle = c
+    g.beginPath(); g.ellipse(x, y, k.r * 0.9, k.r * 1.15, 0, 0, 7); g.fill()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / 0.6, 1 / 2.4)
+  tex.anisotropy = 8
+  return (cache[key] = tex)
+}
+
+// Woven upholstery, in shades of white to go over any color: fine threads. One repeat is 0.4 × 0.4 m. Serves as its own relief (bump map).
+export function weaveTexture() {
+  if (cache.weave) return cache.weave
+  const S = 1024, T = 128, canvas = document.createElement('canvas')      // T threads each way
+  canvas.width = canvas.height = S
+  const g = canvas.getContext('2d'), rand = rng(41), p = S / T
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, S, S)
+  const warp = Array.from({ length: T }, () => rand()), weft = Array.from({ length: T }, () => rand())
+  for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
+    const over = (i + j) % 2, v = Math.round(206 + (over ? warp[i] : weft[j]) * 34 + rand() * 15)
+    g.fillStyle = `rgb(${v},${v},${v})`
+    over ? g.fillRect(i * p + 1, j * p - 1, p - 2, p + 2) : g.fillRect(i * p - 1, j * p + 1, p + 2, p - 2)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(1 / 0.4, 1 / 0.4)
+  tex.anisotropy = 8
+  return (cache.weave = tex)
 }
 
 // Meadow grass. One repeat is 6 × 6 m.

@@ -5,7 +5,7 @@ export const PHONE = typeof window !== 'undefined' && !!window.matchMedia?.('(po
 
 const SHADOW = {
   castShadow: !PHONE, 'shadow-autoUpdate': false, 'shadow-needsUpdate': true, 'shadow-mapSize-width': 512, 'shadow-mapSize-height': 512,
-  'shadow-camera-near': 0.04, 'shadow-normalBias': 0.02, 'shadow-radius': 3,
+  'shadow-camera-near': 0.04, 'shadow-normalBias': 0.02, 'shadow-radius': 5,
 }
 
 export default function Lamp({ on, ...props }) {

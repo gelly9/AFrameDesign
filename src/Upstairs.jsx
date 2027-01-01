@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import Merged from './Merged'
+import { Timber } from './Wood'
+import { GLASS } from './Glass'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -11,6 +13,9 @@ import Lamp from './Lamp'
 import { parquetTexture } from './floorTiles'
 import { useShadowsOf } from './redraw'
 
+const GABLE_GLASS = GLASS.clone()            // a single sheet, seen from both sides
+GABLE_GLASS.side = THREE.DoubleSide
+GABLE_GLASS.uniforms = GLASS.uniforms
 const FONT = "'Helvetica Neue', Arial, sans-serif"
 const Y1 = U.back.y1, Y2 = U.front.y2            // room faces of the back and front glazing
 const LEN = Y2 - Y1, MID = (Y1 + Y2) / 2
@@ -227,7 +232,7 @@ function Slope({ side, opacity }) {
   const run = (U.width - U.ceilingW) / 2, len = Math.hypot(run, UP_CEILING)
   const foot = side < 0 ? U.x1 : U.x2, top = side < 0 ? CEIL_X1 : CEIL_X2
   return (
-    <mesh position={[(foot + top) / 2, UP_CEILING / 2, MID]} rotation={[0, 0, -side * Math.atan2(UP_CEILING, run)]}>
+    <mesh position={[(foot + top) / 2, UP_CEILING / 2, MID]} rotation={[0, 0, -side * Math.atan2(UP_CEILING, run)]} receiveShadow>
       <boxGeometry args={[len, 0.02, LEN]} />
       <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={THREE.DoubleSide} />
     </mesh>
@@ -236,7 +241,7 @@ function Slope({ side, opacity }) {
 
 function FlatCeiling({ opacity }) {
   return (
-    <mesh position={[RIDGE_X, UP_CEILING + 0.01, MID]}>
+    <mesh position={[RIDGE_X, UP_CEILING + 0.01, MID]} receiveShadow>
       <boxGeometry args={[U.ceilingW, 0.02, LEN]} />
       <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />
     </mesh>
@@ -291,13 +296,10 @@ function GlassGable({ y, out }) {
         </group>
       ))}
       <mesh geometry={glass} position={[0, 0, y + out * g.thick / 2]}>
-        <meshStandardMaterial color="#cfe3ee" transparent opacity={0.14} roughness={0.05} depthWrite={false} side={THREE.DoubleSide} />
+        <primitive object={GABLE_GLASS} attach="material" />
       </mesh>
       {/* timber post on the room side of the frame */}
-      <mesh position={[RIDGE_X, UP_CEILING / 2, y - out * 0.03]} castShadow>
-        <boxGeometry args={[g.post, UP_CEILING - 0.002, 0.08]} />
-        <meshStandardMaterial color="#c08a4e" roughness={0.75} />
-      </mesh>
+      <Timber position={[RIDGE_X, UP_CEILING / 2, y - out * 0.03]} size={[g.post, UP_CEILING - 0.002, 0.08]} cut={y > MID ? 40 : 41} />
     </group>
   )
 }
@@ -418,7 +420,7 @@ export function CeilingLight({ position, on, name }) {
         <circleGeometry args={[r - 0.012, 56]} />
         <meshStandardMaterial color="#fff6e6" emissive="#ffe3b8" emissiveIntensity={on ? 1.3 : 0} toneMapped={!on} />
       </mesh>
-      <Lamp on={on} name={name} position={[0, -0.25, 0]} intensity={6} distance={5} color="#ffe2b8" />
+      <Lamp on={on} name={name} position={[0, -0.25, 0]} intensity={6} distance={5} color="#ffeed2" />
     </group>
   )
 }

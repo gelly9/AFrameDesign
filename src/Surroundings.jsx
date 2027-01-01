@@ -6,13 +6,14 @@ import { PLACE, W_BOTTOM, H_LEFT, sunDir, skyDir } from './cabinData.js'
 import { gravelTexture } from './floorTiles'
 import Terrain, { useTerrain } from './Terrain'
 import { TrueColorMaterial, LAMPLESS } from './materials'
+import { GLASS_LIGHT } from './Glass'
 
 // Everything around the house that differs by day and by night. World coords (the
 // house is centered on the origin). `glow` scales the self-lit share of our materials
 // (materials.jsx), `env` the light from the environment map.
 const LOOK = {
-  day:   { top: '#4f86c6', horizon: '#c4d6e4', sun: '#fff1d6', sunAt: sunDir().map(v => v * 20), power: 2.6, ambient: 1.25, sky: '#f1f5ff', earth: '#a89c84', glow: 1, env: 0.5 },
-  night: { top: '#050a18', horizon: '#16233a', sun: '#9fb8ea', sunAt: skyDir(150, 42).map(v => v * 20), power: 0.35, ambient: 0.30, sky: '#7f8fb5', earth: '#3a3634', glow: 0.32, env: 0.12 },
+  day:   { top: '#4f86c6', horizon: '#c4d6e4', sun: '#fff1d6', sunAt: sunDir().map(v => v * 20), power: 2.6, ambient: 1.25, sky: '#f1f5ff', earth: '#a89c84', glow: 1, env: 0.5, meadow: '#6f8148', room: '#a39c92' },
+  night: { top: '#050a18', horizon: '#16233a', sun: '#9fb8ea', sunAt: skyDir(150, 42).map(v => v * 20), power: 0.35, ambient: 0.30, sky: '#7f8fb5', earth: '#3a3634', glow: 0.32, env: 0.12, meadow: '#0d1409', room: '#8a7556' },
 }
 
 const VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position.z = gl_Position.w; }`
@@ -47,7 +48,7 @@ function Sky({ look, night }) {
     sunDir: { value: new THREE.Vector3(...look.sunAt).normalize() }, night: { value: night ? 1 : 0 },
   }), [look, night])
   return (
-    <mesh frustumCulled={false} raycast={() => null}>
+    <mesh name="mirrored" frustumCulled={false} raycast={() => null}>
       <sphereGeometry args={[90, 48, 24]} />
       <shaderMaterial key={night} vertexShader={VERT} fragmentShader={FRAG} uniforms={uniforms} toneMapped={false} side={THREE.BackSide} depthWrite={false} />
     </mesh>
@@ -124,11 +125,12 @@ export default function Surroundings({ night }) {
   useLayoutEffect(() => {
     scene.userData.glow = look.glow
     scene.environmentIntensity = look.env
+    for (const [k, c] of [['top', look.top], ['horizon', look.horizon], ['ground', look.meadow], ['room', look.room]]) GLASS_LIGHT[k].value.set(c)
   }, [scene, look])
   return (
     <>
       <Sky look={look} night={night} />
-      <fog attach="fog" args={[look.horizon, 300, 26000]} />
+      <fogExp2 attach="fog" args={[look.horizon, 0.00012]} />      {/* haze: a third at 5 km */}
       <hemisphereLight args={[look.sky, look.earth, look.ambient]} />
       <directionalLight position={look.sunAt} color={look.sun} intensity={look.power} castShadow
         shadow-mapSize-width={4096} shadow-mapSize-height={4096} shadow-normalBias={0.02} shadow-radius={2} shadow-autoUpdate={false}

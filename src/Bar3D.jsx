@@ -1,5 +1,7 @@
 import { BAR } from './cabinData.js'
 import { barStoolCenters } from './Bar.jsx'
+import { Wood } from './Wood'
+import { oakTexture } from './floorTiles'
 
 const WOOD    = '#8a5a36'   // rustic walnut top + slats
 const WOOD_DK = '#5f3f27'   // pedestal core
@@ -22,14 +24,14 @@ function SlatPedestal({ cx, y, w, height, depth }) {
   for (let i = 0; i < n; i++) {
     const sx = cx - w / 2 + (i + 0.5) * pitch
     const brass = i === 1 || i === 5
-    const col = brass ? BRASS : WOOD
     for (const f of [1, -1]) {
-      items.push(
-        <mesh key={`${i}_${f}`} position={[sx, height / 2, y + f * (depth / 2 + 0.008)]} castShadow>
+      const at = [sx, height / 2, y + f * (depth / 2 + 0.008)]
+      items.push(!brass ? <Wood key={`${i}_${f}`} position={at} size={[slatW, height * 0.96, 0.016]} cut={i + f * 3 + y} map={oakTexture(WOOD)} receiveShadow={false} /> : (
+        <mesh key={`${i}_${f}`} position={at} castShadow>
           <boxGeometry args={[slatW, height * 0.96, 0.016]} />
-          <meshStandardMaterial color={col} roughness={brass ? 0.4 : 0.7} metalness={brass ? 0.6 : 0} />
+          <meshStandardMaterial color={BRASS} roughness={0.4} metalness={0.6} />
         </mesh>
-      )
+      ))
     }
   }
   return <group>{items}</group>
@@ -46,13 +48,13 @@ function Stool({ x, y, r, h }) {
       </mesh>
       {[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz], i) => (
         <mesh key={i} position={[sx * r * 0.5, legH / 2, sz * r * 0.5]}
-              rotation={[sz * 0.13, 0, -sx * 0.13]}>
+              rotation={[-sz * 0.13, 0, sx * 0.13]}>
           <cylinderGeometry args={[0.012, 0.012, legH, 8]} />
           <meshStandardMaterial color={METAL} metalness={0.6} roughness={0.4} />
         </mesh>
       ))}
       <mesh position={[0, 0.26, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[r * 0.9, 0.012, 8, 24]} />
+        <torusGeometry args={[r * 0.79, 0.012, 8, 24]} />
         <meshStandardMaterial color={METAL} metalness={0.6} roughness={0.4} />
       </mesh>
     </group>
@@ -67,10 +69,7 @@ export default function Bar3D() {
   return (
     <group>
       {/* thick top slab */}
-      <mesh position={[cx, h - top / 2, cy]} castShadow receiveShadow>
-        <boxGeometry args={[w, top, d]} />
-        <meshStandardMaterial color={WOOD} roughness={0.6} />
-      </mesh>
+      <Wood position={[cx, h - top / 2, cy]} size={[w, top, d]} round={0.006} map={oakTexture(WOOD)} roughness={0.55} />
       {/* slatted end pedestals */}
       <SlatPedestal cx={cx} y={cy - (d / 2 - legT / 2)} w={w} height={legH} depth={pedT} />
       <SlatPedestal cx={cx} y={cy + (d / 2 - legT / 2)} w={w} height={legH} depth={pedT} />

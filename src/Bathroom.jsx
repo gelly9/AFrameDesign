@@ -8,6 +8,7 @@ import {
 import { floorTexture, stuccoTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import Merged from './Merged'
+import { Mirror } from './Glass'
 import { useShadowsOf } from './redraw'
 
 const TAN = Math.tan(ROOF_PITCH_DEG * Math.PI / 180)
@@ -182,20 +183,18 @@ function Vanity() {
       <mesh position={[cx, F.mirror.h, B.y2 - 0.012]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[F.mirror.d / 2 + 0.012, F.mirror.d / 2 + 0.012, 0.024, 56]} />{black}
       </mesh>
-      <mesh position={[cx, F.mirror.h, B.y2 - 0.0255]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[F.mirror.d / 2, 56]} />
-        <TrueColorMaterial color="#bccbd0" roughness={0.3} />
-      </mesh>
     </group>
   )
 }
 
 // Everything in plan coords; render inside Cabin3D's centered group.
-export default function Bathroom({ tile, opacity, onPick }) {
+export default function Bathroom({ tile, opacity, onPick, night }) {
+  const { vanity: V, mirror: M } = F
   return (
-    <group>
+    <group name="mirrored">
       <Shell tile={tile} opacity={opacity} onPick={onPick} />
       <Door />
+      <Mirror r={M.d / 2} night={night} tile={tile} position={[(V.x1 + V.x2) / 2, M.h, B.y2 - 0.0255]} rotation={[0, Math.PI, 0]} />
       <Merged>
         <Shower />
         <Toilet />
