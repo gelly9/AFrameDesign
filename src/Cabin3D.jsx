@@ -22,6 +22,7 @@ import { TrueColorMaterial, WhitePaint, TONES } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
 import { FpsCounter, FpsLabel } from './Fps'
+import { GroundSkirting } from './Skirting'
 import { Timber, grain } from './Wood'
 import { GLASS, tintedGlass, mirrorReady } from './Glass'
 import { shadowsChanged, onShadowsChanged, useShadowsOf } from './redraw'
@@ -1276,6 +1277,7 @@ export default function Cabin3D() {
           <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={1} op={TOP_WINDOW_OP} />
           <ClippedXWall x1={0} x2={W_BOTTOM} wy={H_LEFT} outward={1} opacity={1} op={ENTRANCE_OP} />
           <KneeWall opacity={1} />
+          <GroundSkirting openings={OPENINGS} tile={tile} />
           <SlopeLining opacity={1} />
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
           <RecessedOpening op={BATH_WINDOW_OP} outward={-1} />
@@ -1440,17 +1442,17 @@ export default function Cabin3D() {
       )}
       {walk && isTouch && <Joystick inputRef={walkInput} />}
       <div style={{
-        position: 'absolute', bottom: 24, left: 24,
+        position: 'absolute', bottom: 24, left: isTouch ? 16 : 24, maxWidth: 'calc(100% - 32px)', boxSizing: 'border-box',
         color: '#cbd5e1', fontFamily: 'system-ui, sans-serif', fontSize: 12,
         background: 'rgba(0,0,0,0.4)', padding: '6px 10px', borderRadius: 6,
         backdropFilter: 'blur(8px)',
       }}>
         {walk
           ? (isTouch
-              ? 'Joystick to walk · drag to look around'
+              ? 'Joystick to walk · drag to look'
               : 'W A S D walk · ← → turn · click for mouse-look · Esc to release')
-          : 'Drag to orbit · Scroll to zoom'}
-        {'  ·  Area ≈ '}{FLOOR_AREA.toFixed(1)} m²
+          : isTouch ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Scroll to zoom'}
+        {isTouch ? ' · ' : '  ·  Area ≈ '}{FLOOR_AREA.toFixed(1)} m²
       </div>
     </div>
   )

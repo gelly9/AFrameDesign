@@ -599,6 +599,9 @@ export const CLADDING_OPTIONS = [
   { name: 'Anthracite', color: '#44484b' },
 ]
 
+// Skirting boards (PROPOSAL), in the color of the floor they stand on.
+export const SKIRTING = { h: 0.08, t: 0.014 }
+
 // Roof covering. Main roof: black beaver-tail tiles, two rounded tongues in one piece
 // (product picture). Terrace roof only: plain black sheet metal with standing seams. Sizes are typical ones, not from a data sheet.
 export const ROOFING = {

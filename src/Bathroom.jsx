@@ -9,6 +9,7 @@ import { floorTexture, stuccoTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import Merged from './Merged'
 import { Mirror } from './Glass'
+import { BathSkirting } from './Skirting'
 import { useShadowsOf } from './redraw'
 
 const TAN = Math.tan(ROOF_PITCH_DEG * Math.PI / 180)
@@ -19,6 +20,14 @@ const TILE = FLOOR_OPTIONS.find(o => o.id === 'greige')
 
 const rect = (x1, y1, x2, y2) =>
   new THREE.Shape([[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(p => new THREE.Vector2(...p)))
+
+// Turns a flat shape's front to -z. A face seen from behind would lie in its own shadow.
+function facingBack(g) {
+  const n = g.attributes.normal, a = g.index.array
+  for (let i = 0; i < n.count; i++) n.setZ(i, -1)
+  for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1]] = [a[i + 1], a[i]]
+  return g
+}
 
 // Box between two plan corners, from height h1 to h2.
 function Box({ x1, y1, x2, y2, h1 = 0, h2, r = 0, children }) {
@@ -48,8 +57,8 @@ function Shell({ tile, opacity, onPick }) {
     s.holes.push(new THREE.Path([[wl, BW.sillHeight], [wr, BW.sillHeight], [wr, top], [wl, top]].map(p => new THREE.Vector2(...p))))
     return new THREE.ExtrudeGeometry(s, { depth: WALL_THICK, bevelEnabled: false })
   }, [])
-  const vanityWall = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape(         // under the slope
-    [[B.x1, 0], [B.x2, 0], [B.x2, KNEE_WALL_HEIGHT], [FLAT_X2, JOIST_BOTTOM], [B.x1, JOIST_BOTTOM]].map(p => new THREE.Vector2(...p)))), [])
+  const vanityWall = useMemo(() => facingBack(new THREE.ShapeGeometry(new THREE.Shape(         // under the slope
+    [[B.x1, 0], [B.x2, 0], [B.x2, KNEE_WALL_HEIGHT], [FLAT_X2, JOIST_BOTTOM], [B.x1, JOIST_BOTTOM]].map(p => new THREE.Vector2(...p))))), [])
   const paint = <WhitePaint transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} side={THREE.DoubleSide} />
   const T = 0.025, run = B.x2 - FLAT_X2, rise = JOIST_BOTTOM - KNEE_WALL_HEIGHT, ang = Math.atan2(rise, run)
   return (
@@ -109,7 +118,7 @@ function Shower() {
   const S = F.shower, H = JOIST_BOTTOM
   const wall = useMemo(() => ({
     back: new THREE.ShapeGeometry(rect(0, 0, S.x2 - S.x1, H)),
-    side: new THREE.ShapeGeometry(rect(0, 0, S.y2 - S.y1, H)),
+    side: facingBack(new THREE.ShapeGeometry(rect(0, 0, S.y2 - S.y1, H))),
   }), [])
   const tiles = <TrueColorMaterial map={floorTexture(TILE)} side={THREE.DoubleSide} />
   const black = <TrueColorMaterial color={BLACK} />
@@ -194,6 +203,7 @@ export default function Bathroom({ tile, opacity, onPick, night }) {
     <group>
       <Shell tile={tile} opacity={opacity} onPick={onPick} />
       <Door />
+      <BathSkirting tile={tile} />
       <Mirror r={M.d / 2} night={night} tile={tile} position={[(V.x1 + V.x2) / 2, M.h, B.y2 - 0.0255]} rotation={[0, Math.PI, 0]} />
       <Merged>
         <Shower />

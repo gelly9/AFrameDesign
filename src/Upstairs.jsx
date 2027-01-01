@@ -10,6 +10,7 @@ import { WhitePaint, TrueColorMaterial } from './materials'
 import PlatformBed from './PlatformBed'
 import { SocketPlate, SwitchPlate } from './WallPlates'
 import Lamp from './Lamp'
+import { UpSkirting } from './Skirting'
 import { parquetTexture } from './floorTiles'
 import { useShadowsOf } from './redraw'
 
@@ -486,6 +487,7 @@ export function UpstairsModel({ solid = false, slopes = true, lampsOn = false })
   return (
     <group>
       <UpFloor />
+      <UpSkirting />
       <Merged>
         <StairwellTrim />
         <GlassGable y={Y1} out={-1} />
