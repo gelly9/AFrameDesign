@@ -1,4 +1,4 @@
-import { Canvas, useThree, useFrame } from '@react-three/fiber'
+import { Canvas, useThree, useFrame, invalidate } from '@react-three/fiber'
 import { OrbitControls, PointerLockControls, Environment } from '@react-three/drei'
 import { createContext, useContext, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
@@ -21,6 +21,8 @@ import { floorTexture, oakTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import StairRailing from './StairRailing'
 import Merged from './Merged'
+import { shadowsChanged, onShadowsChanged, useShadowsOf } from './redraw'
+import sunsetUrl from './assets/sunset.hdr?url'
 import CoatRack from './CoatRack'
 import Bathroom from './Bathroom'
 import Exterior, { Twin } from './Exterior'
@@ -204,9 +206,12 @@ function SwingLeaf({ x, z, swing, children }) {
     if (open && at.x > x - 0.1 && at.x < x + TERRACE_DOOR.width && Math.abs(at.z) < 0.6) return
     setOpen(!open)
   }
-  useEffect(() => { terraceDoor.open = open }, [open])
+  useEffect(() => { terraceDoor.open = open; shadowsChanged(0, 300, 1200) }, [open])
   useFrame((_, frame) => {
     const g = ref.current, to = open ? wide : 0
+    if (g.rotation.y === to) return
+    if (Math.abs(to - g.rotation.y) < 0.001) { g.rotation.y = to; return }
+    invalidate()
     g.rotation.y += (to - g.rotation.y) * (1 - Math.exp(-Math.min(frame, 0.05) * 7))
   })
   return (
@@ -577,6 +582,7 @@ function Staircase() {
 // ── 1.80m human figure for scale ──────────────────────────────────
 function Person({ at }) {
   const [wx, wz] = toWorld(at)
+  useShadowsOf(at)
   const skin = '#caa07a'
   const cloth = '#3f5d73'
   return (
@@ -903,10 +909,15 @@ function JoistPendant({ on, name, cx, cy, coneBottom = 1.60 }) {
 }
 
 // ── Orbit (dollhouse) camera: damping + zoom/pan guardrails ──────────
-function OrbitCam({ cx, cy }) {
-  const { camera } = useThree()
-  const ref = useRef()
+function OrbitCam({ cx, cy, night }) {
+  const camera = useThree(s => s.camera), gl = useThree(s => s.gl)
+  const ref = useRef(), lamps = useLamps(night), side = useRef('front')
+  useFrame(() => {
+    if (Math.abs(camera.position.z) > 1) side.current = camera.position.z > 0 ? 'front' : 'rear'
+    lightOnly(gl, lamps.current, o => LAMPS[side.current].includes(o.name))
+  })
   useEffect(() => {
+    invalidate()
     camera.position.set(8, 4, 16.5)      // default framing: the house from the front
     ref.current?.target.set(0, 1.8, 0)
     camera.updateProjectionMatrix()
@@ -999,72 +1010,94 @@ function walkClear(x, y) {
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 
-// Neither the sun nor the lamps move, so the shadows are only redrawn a few times after
-// the scene may have changed: on load, on day / night and after a click (figure, drawers,
-// buttons). Redrawing them every frame would multiply the draw calls while walking.
+// Neither the sun nor the lamps move, so the shadows are only redrawn when something that
+// casts them has changed (redraw.js), on load and on day / night. Redrawing them every
+// frame would multiply the draw calls while walking.
 function StillShadows({ night, walk }) {
-  const { gl, scene } = useThree()
-  const due = useRef([])
-  // seen from outside: those that show in the windows
-  useLayoutEffect(() => {
-    if (walk) return
-    scene.traverse(o => {
-      if (!o.isPointLight && !o.isSpotLight) return
-      o.visible = o.name !== 'hall' && o.name !== 'reading'
-      if (o.name === 'kitchen') o.castShadow = !PHONE          // or it would shine through the wall
-    })
-  }, [scene, night, walk])
+  const gl = useThree(s => s.gl), scene = useThree(s => s.scene)
+  const due = useRef(false)
   useEffect(() => {
-    const refresh = () => { const t = performance.now(); due.current = [t, t + 300, t + 1200] }
-    refresh()
+    const timers = new Set()
+    const stop = onShadowsChanged(after => {
+      const t = setTimeout(() => { timers.delete(t); due.current = true; invalidate() }, after)
+      timers.add(t)
+    })
     gl.shadowMap.autoUpdate = false
-    window.addEventListener('click', refresh)
-    return () => {
-      gl.shadowMap.autoUpdate = true
-      window.removeEventListener('click', refresh)
-    }
-  }, [gl, night, walk])
+    return () => { stop(); timers.forEach(clearTimeout); gl.shadowMap.autoUpdate = true }
+  }, [gl])
+  useEffect(() => { shadowsChanged(0, 300, 1200) }, [night, walk])
+  useEffect(() => { invalidate() })                // whatever else changed in the scene
   useFrame(() => {
-    if (!(performance.now() >= due.current[0])) return
-    due.current.shift()
-    scene.traverse(o => { if (o.isPointLight || o.isSpotLight) o.shadow.needsUpdate = true })
+    if (!due.current) return
+    due.current = false
+    scene.traverse(o => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true })
     gl.shadowMap.needsUpdate = true
   })
   return null
 }
 
 // Every lamp costs time on every pixel, also behind a wall or floor, and more so with
-// shadows. While walking, only those that matter where you stand give light (all fixtures
-// look lit), and always the same number: 4 round ones with shadows, 2 spots without.
-// Another number needs other shaders, which stalls the picture. A lamp that comes on
-// gets its shadows drawn first, if they are out of date.
+// shadows. Only those that matter where you stand give light (all fixtures look lit), and
+// always the same number, outside too: 4 round ones with shadows, 2 spots without.
+// Another number needs other shaders, which stalls the picture (see NightReady). A lamp
+// that comes on gets its shadows drawn first, if they are out of date.
 const LAMPS = {
   ground: ['living', 'dining', 'nook', 'hall', 'kitchen'],
   back:   ['living', 'dining', 'nook', 'bath', 'kitchen'],      // nook and bathroom
   stairs: ['hall', 'front', 'back', 'dining', 'kitchen'],
   top:    ['hall', 'front', 'back', 'dining', 'reading'],
+  front:  ['living', 'dining', 'nook', 'front', 'kitchen'],     // seen from outside: through these windows
+  rear:   ['living', 'nook', 'bath', 'back', 'kitchen'],
+}
+function useLamps(night) {
+  const scene = useThree(s => s.scene), lamps = useRef([])
+  useLayoutEffect(() => {
+    lamps.current = []
+    scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lamps.current.push(o) })
+  }, [scene, night])
+  return lamps
+}
+function lightOnly(gl, lamps, wanted) {
+  for (const o of lamps) {
+    o.visible = wanted(o)
+    if (o.isSpotLight) o.castShadow = false
+    if (o.visible && o.castShadow && o.shadow.needsUpdate) gl.shadowMap.needsUpdate = true
+  }
 }
 const lampAt = new THREE.Vector3()
-function lampsNear(gl, scene, ground, y, cy) {
+function lampsNear(gl, lamps, ground, y, cy) {
   const zone = ground > UP_FLOOR - 0.3 ? 'top' : ground > UP_FLOOR / 2 ? 'stairs' : y < STEP_Y ? 'back' : 'ground'
   const mid = (UPSTAIRS.hall.y1 + UPSTAIRS.hall.y2) / 2
-  scene.traverse(o => {
-    if (!o.isPointLight && !o.isSpotLight) return
-    o.visible = LAMPS[zone].includes(o.name)
-    if (o.isSpotLight) o.castShadow = false
-    if (o.visible && o.name === 'reading') {                     // the two on your side of the hall
-      o.getWorldPosition(lampAt)
-      o.visible = (lampAt.z + cy > mid) === (y > mid)
-    }
-    if (o.visible && o.castShadow && o.shadow.needsUpdate) gl.shadowMap.needsUpdate = true
-  })
+  lightOnly(gl, lamps, o => LAMPS[zone].includes(o.name)
+    // of the reading lamps the two on your side of the hall
+    && (o.name !== 'reading' || (o.getWorldPosition(lampAt).z + cy > mid) === (y > mid)))
+}
+
+// Has the shaders for the lamps of the night built ahead, shortly after loading, so that
+// the switch to night does not stall: compiles the scene with as many lamps in it, dark.
+function NightReady() {
+  const gl = useThree(s => s.gl), scene = useThree(s => s.scene), camera = useThree(s => s.camera)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (scene.getObjectByProperty('isPointLight', true)) return            // night already
+      const lamps = new THREE.Group()
+      for (let i = 0; i < 4; i++) { const l = new THREE.PointLight('#fff', 0); l.castShadow = !PHONE; lamps.add(l) }
+      for (let i = 0; i < 2; i++) lamps.add(new THREE.SpotLight('#fff', 0))
+      scene.add(lamps)
+      gl.compile(scene, camera)
+      scene.remove(lamps)
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [gl, scene, camera])
+  return null
 }
 
 // ── First-person walk-through ─────────────────────────────────────
 // Desktop: mouse-look (pointer lock) + WASD walk, ←/→ turn.
 // Touch: drag to look, a joystick drives the same input ref.
-function WalkControls({ cx, cy, inputRef, isTouch }) {
-  const { camera, gl, scene, size } = useThree()
+function WalkControls({ cx, cy, inputRef, isTouch, night }) {
+  const camera = useThree(s => s.camera), gl = useThree(s => s.gl), size = useThree(s => s.size)
+  const lamps = useLamps(night)
   const EYE = 1.65
   const SPEED = 2.4   // m/s
   const TURN = 1.8    // rad/s
@@ -1081,6 +1114,7 @@ function WalkControls({ cx, cy, inputRef, isTouch }) {
     camera.fov = Math.max(66, Math.min(88, tall))
     camera.near = 0.05                     // walls close by stay whole at the edges
     camera.updateProjectionMatrix()
+    invalidate()
     return () => { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix() }
   }, [camera, size.width, size.height])
 
@@ -1091,8 +1125,8 @@ function WalkControls({ cx, cy, inputRef, isTouch }) {
     camera.position.set(4.0 - cx, EYE, 7.3 - cy)
     if (isTouch) { yaw.current = 0; pitch.current = 0; applyLook() }
     else camera.lookAt(4.0 - cx, EYE, 4.8 - cy)
-    const down = e => { inputRef.current[e.code] = true }
-    const up   = e => { inputRef.current[e.code] = false }
+    const down = e => { inputRef.current[e.code] = true; invalidate() }
+    const up   = e => { inputRef.current[e.code] = false; invalidate() }
     const drop = () => { for (const k in inputRef.current) inputRef.current[k] = false }   // key-ups are lost while unfocused
     window.addEventListener('blur', drop)
     window.addEventListener('keydown', down)
@@ -1124,6 +1158,7 @@ function WalkControls({ cx, cy, inputRef, isTouch }) {
       pitch.current  = Math.max(-1.2, Math.min(1.2, pitch.current - (t.clientY - ly) * 0.005))
       lx = t.clientX; ly = t.clientY
       applyLook()
+      invalidate()
     }
     const end = e => { if (mine(e)) finger = null }
     el.addEventListener('touchstart', start, { passive: true })
@@ -1182,7 +1217,10 @@ function WalkControls({ cx, cy, inputRef, isTouch }) {
     }
     // ride the stair ramp (or stay at eye height on the current floor)
     camera.position.y += (ground.current + EYE - camera.position.y) * (1 - Math.exp(-delta * 15))
-    lampsNear(gl, scene, ground.current, camera.position.z + cy, cy)
+    lampsNear(gl, lamps.current, ground.current, camera.position.z + cy, cy)
+    // keep drawing until everything has come to rest
+    if (f || r || t || Math.abs(spin.current) > 0.01 || v.lengthSq() > 0.0004
+        || Math.abs(ground.current + EYE - camera.position.y) > 0.001) invalidate()
   })
 
   return isTouch ? null : <PointerLockControls />
@@ -1194,6 +1232,7 @@ function Joystick({ inputRef }) {
   const knob = useRef()
   const put = (x, y) => {
     inputRef.current.stickX = x; inputRef.current.stickY = -y
+    invalidate()
     knob.current.style.transform = `translate(${x * (R - KNOB)}px, ${y * (R - KNOB)}px)`
   }
   const track = e => {
@@ -1251,9 +1290,9 @@ export default function Cabin3D() {
 
   return (
     <div style={{ width: '100%', height: '85vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
-      <Canvas shadows dpr={[1, walk || night ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42, far: 60000 }}>
+      <Canvas shadows frameloop="demand" dpr={[1, walk || night ? 1.5 : 2]} camera={{ position: [9, 9, 11], fov: 42, far: 60000 }}>
         <Surroundings night={night} />
-        <Environment preset="sunset" />
+        <Environment files={sunsetUrl} />
 
         {/* Center the model on the world origin */}
         <group position={[-cx, 0, -cy]}>
@@ -1328,9 +1367,10 @@ export default function Cabin3D() {
         </group>
 
         <StillShadows night={night} walk={walk} />      {/* after the lamps */}
+        <NightReady />
         {walk
-          ? <WalkControls cx={cx} cy={cy} inputRef={walkInput} isTouch={isTouch} />
-          : <OrbitCam cx={cx} cy={cy} />}
+          ? <WalkControls cx={cx} cy={cy} inputRef={walkInput} isTouch={isTouch} night={night} />
+          : <OrbitCam cx={cx} cy={cy} night={night} />}
       </Canvas>
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
                     justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PLACE, W_BOTTOM, H_LEFT, sunDir, skyDir } from './cabinData.js'
 import { gravelTexture } from './floorTiles'
 import Terrain, { useTerrain } from './Terrain'
-import { TrueColorMaterial } from './materials'
+import { TrueColorMaterial, LAMPLESS } from './materials'
 
 // Everything around the house that differs by day and by night. World coords (the
 // house is centered on the origin). `glow` scales the self-lit share of our materials
@@ -102,7 +102,7 @@ function Site({ at }) {
       return new THREE.IcosahedronGeometry(1.1 + rand() * 0.7, 2).translate(Math.cos(t) * r * (1.1 - h * 0.5), 3.4 + h * 4, Math.sin(t) * r * (1.1 - h * 0.5))
     }))
   }, [])
-  const gravel = <TrueColorMaterial map={gravelTexture()} fill={0.25} roughness={1} />
+  const gravel = <TrueColorMaterial map={gravelTexture()} fill={0.25} roughness={1} {...LAMPLESS} />
   const quiet = { raycast: () => null }
   return (
     <>
@@ -110,8 +110,8 @@ function Site({ at }) {
       <mesh geometry={yard} receiveShadow {...quiet}>{gravel}</mesh>
       <mesh geometry={twinYard} receiveShadow {...quiet}>{gravel}</mesh>
       <group position={[PLACE.tree[0] - CX, at(PLACE.tree[0] - CX, PLACE.tree[1] - CY), PLACE.tree[1] - CY]} scale={0.65}>
-        <mesh geometry={leaves} {...quiet}><TrueColorMaterial color="#3f5a2c" fill={0.15} roughness={1} /></mesh>
-        <mesh position={[0, 1.8, 0]} {...quiet}><cylinderGeometry args={[0.22, 0.34, 3.6, 12]} /><TrueColorMaterial color="#54412f" fill={0.15} roughness={1} /></mesh>
+        <mesh geometry={leaves} {...quiet}><TrueColorMaterial color="#3f5a2c" fill={0.15} roughness={1} {...LAMPLESS} /></mesh>
+        <mesh position={[0, 1.8, 0]} {...quiet}><cylinderGeometry args={[0.22, 0.34, 3.6, 12]} /><TrueColorMaterial color="#54412f" fill={0.15} roughness={1} {...LAMPLESS} /></mesh>
       </group>
     </>
   )
@@ -119,7 +119,7 @@ function Site({ at }) {
 
 export default function Surroundings({ night }) {
   const look = night ? LOOK.night : LOOK.day
-  const { scene } = useThree()
+  const scene = useThree(s => s.scene)
   const terrain = useTerrain()
   useLayoutEffect(() => {
     scene.userData.glow = look.glow
@@ -131,7 +131,7 @@ export default function Surroundings({ night }) {
       <fog attach="fog" args={[look.horizon, 300, 26000]} />
       <hemisphereLight args={[look.sky, look.earth, look.ambient]} />
       <directionalLight position={look.sunAt} color={look.sun} intensity={look.power} castShadow
-        shadow-mapSize-width={4096} shadow-mapSize-height={4096} shadow-normalBias={0.02} shadow-radius={2}
+        shadow-mapSize-width={4096} shadow-mapSize-height={4096} shadow-normalBias={0.02} shadow-radius={2} shadow-autoUpdate={false}
         shadow-camera-left={-11} shadow-camera-right={11} shadow-camera-top={11} shadow-camera-bottom={-11} />
       {terrain && <><Terrain terrain={terrain} night={night} /><Site at={terrain.at} /></>}
     </>

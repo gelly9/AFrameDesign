@@ -5,7 +5,7 @@ import {
   ROOF_PITCH_DEG, UP_FLOOR, UP_CEILING, UPSTAIRS as U, HOUSE as H, SITE, PLACE,
   CLADDING as C, ROOFING, TERRACE_DOOR, RIGHT_WINDOW, TOP_WINDOW, BATH_WINDOW as BW, W_TOP,
 } from './cabinData.js'
-import { TrueColorMaterial, WhitePaint } from './materials'
+import { TrueColorMaterial, WhitePaint, LAMPLESS, SPOTLESS } from './materials'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { claddingTexture, beaverTailTexture } from './floorTiles'
 import { useTerrain } from './Terrain'
@@ -72,11 +72,11 @@ function RoofSlab({ hi, lo, t, y1, y2, sheet = false }) {
   }, [])
   return (
     <>
-      <Prism points={wood} y1={y1} y2={y2}><TrueColorMaterial color={TIMBER} fill={0.2} side={THREE.DoubleSide} /></Prism>
+      <Prism points={wood} y1={y1} y2={y2}><TrueColorMaterial color={TIMBER} fill={0.2} side={THREE.DoubleSide} {...SPOTLESS} /></Prism>
       <mesh geometry={tiles} castShadow receiveShadow>
         {sheet
-          ? <TrueColorMaterial color={ROOFING.sheet.color} fill={0.3} roughness={0.95} />
-          : <TrueColorMaterial map={beaverTailTexture(ROOFING.tile)} fill={0.35} roughness={0.9} />}
+          ? <TrueColorMaterial color={ROOFING.sheet.color} fill={0.3} roughness={0.95} {...SPOTLESS} />
+          : <TrueColorMaterial map={beaverTailTexture(ROOFING.tile)} fill={0.35} roughness={0.9} {...SPOTLESS} />}
       </mesh>
     </>
   )
@@ -104,14 +104,14 @@ function Roofs() {
       <RoofSlab hi={ridge} lo={right} t={H.roofT} y1={FRONT} y2={Y2} />
       <RoofSlab hi={join} lo={[far, leanTop(far)]} t={L.t} y1={BATH.y2 - 0.15} y2={Y2} sheet />
       <Prism points={[[MID - 0.24, TOP + 0.05 - 0.24 * TAN], [MID, TOP + 0.05], [MID + 0.24, TOP + 0.05 - 0.24 * TAN]]} y1={Y1 - 0.02} y2={Y2 + 0.02}>
-        <TrueColorMaterial color={TILES} fill={0.25} roughness={0.95} />
+        <TrueColorMaterial color={TILES} fill={0.25} roughness={0.95} {...SPOTLESS} />
       </Prism>
       <mesh position={[MID, TOP + 0.03, (Y1 + Y2) / 2]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.11, 0.11, Y2 - Y1 + 0.06, 20]} /><TrueColorMaterial color={TILES} fill={0.25} />
+        <cylinderGeometry args={[0.11, 0.11, Y2 - Y1 + 0.06, 20]} /><TrueColorMaterial color={TILES} fill={0.25} {...SPOTLESS} />
       </mesh>
       {/* rafters showing under both overhangs: one at the wall, one by the beam ends */}
       {[BACK - 0.12, BACK - 0.55, FRONT + 0.04, FRONT + 0.47].flatMap(y => [-1, 1].map(side => (
-        <Prism key={`${y}${side}`} points={rafter(side)} y1={y} y2={y + 0.08}><TrueColorMaterial color={TIMBER} fill={0.2} side={THREE.DoubleSide} /></Prism>
+        <Prism key={`${y}${side}`} points={rafter(side)} y1={y} y2={y + 0.08}><TrueColorMaterial color={TIMBER} fill={0.2} side={THREE.DoubleSide} {...SPOTLESS} /></Prism>
       )))}
     </>
   )
@@ -129,7 +129,7 @@ function Facades() {
   const bandX = [MID - dOut - 0.1, MID + dOut + 0.1], bandH = ENTRANCE.height
   const xr = W_BOTTOM + WALL_THICK
   const upper = [[U.x2, WALL_HEIGHT], [xr, WALL_HEIGHT], [xr, leanUnder(xr) + 0.03], [U.x2, leanUnder(U.x2) + 0.03]]
-  const black = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} />
+  const black = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} {...SPOTLESS} />
   const white = <WhitePaint side={THREE.DoubleSide} />
   const P = ENTRANCE.post / 2, cx = ENTRANCE.fromLeft + ENTRANCE.width / 2
   return (
@@ -150,7 +150,7 @@ function Facades() {
         ...BEAMS.map(b => [b.x, b.width, STUD_HEIGHT, STUD_HEIGHT + b.height]),
         [0.05, 0.16, -0.02, 0.16], [W_BOTTOM - 0.05, 0.16, -0.02, 0.16],
       ].map(([x, w, h1, h2]) => (
-        <Box key={`${y1}${x}`} x1={x - w / 2} x2={x + w / 2} y1={y1} y2={y2} h1={h1} h2={h2}><TrueColorMaterial color={TIMBER} fill={0.2} /></Box>
+        <Box key={`${y1}${x}`} x1={x - w / 2} x2={x + w / 2} y1={y1} y2={y2} h1={h1} h2={h2}><TrueColorMaterial color={TIMBER} fill={0.2} {...SPOTLESS} /></Box>
       )))}
     </>
   )
@@ -195,8 +195,8 @@ function Cladding({ color }) {
   }, [])
   return panels.map(([geo, y], i) => (
     <mesh key={i} geometry={geo} position={[0, 0, y]} castShadow receiveShadow>
-      <TrueColorMaterial attach="material-0" map={claddingTexture(color, C)} fill={0.25} roughness={0.9} />
-      <TrueColorMaterial attach="material-1" color={color} fill={0.2} roughness={0.9} />{/* cut edges */}
+      <TrueColorMaterial attach="material-0" map={claddingTexture(color, C)} fill={0.25} roughness={0.9} {...SPOTLESS} />
+      <TrueColorMaterial attach="material-1" color={color} fill={0.2} roughness={0.9} {...SPOTLESS} />{/* cut edges */}
     </mesh>
   ))
 }
@@ -209,12 +209,12 @@ function Site() {
   return (
     <>
       {/* the slab: under the house, and the terrace beside the kitchen only */}
-      <Box x1={BACK - 0.02} x2={W_BOTTOM + WALL_THICK} y1={y1} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
-      <Box x1={W_BOTTOM + WALL_THICK} x2={X2} y1={BATH.y2 - 0.02} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
+      <Box x1={BACK - 0.02} x2={W_BOTTOM + WALL_THICK} y1={y1} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} {...SPOTLESS} /></Box>
+      <Box x1={W_BOTTOM + WALL_THICK} x2={X2} y1={BATH.y2 - 0.02} y2={y2} h1={T - slabT} h2={T}><TrueColorMaterial color={CONCRETE} fill={0.25} {...SPOTLESS} /></Box>
       {/* terrace: edge beam on two posts */}
-      <Box {...post} y1={STEP_Y} y2={Y2 - 0.12} h1={leanUnder(X2) - 0.20} h2={leanUnder(X2) + 0.02}><TrueColorMaterial color={TIMBER} fill={0.2} /></Box>
+      <Box {...post} y1={STEP_Y} y2={Y2 - 0.12} h1={leanUnder(X2) - 0.20} h2={leanUnder(X2) + 0.02}><TrueColorMaterial color={TIMBER} fill={0.2} {...SPOTLESS} /></Box>
       {[STEP_Y + 0.15, FRONT - 0.15].map(y => (
-        <Box key={y} {...post} y1={y - 0.075} y2={y + 0.075} h1={T} h2={leanUnder(X2) - 0.20}><TrueColorMaterial color={TIMBER} fill={0.2} /></Box>
+        <Box key={y} {...post} y1={y - 0.075} y2={y + 0.075} h1={T} h2={leanUnder(X2) - 0.20}><TrueColorMaterial color={TIMBER} fill={0.2} {...SPOTLESS} /></Box>
       ))}
     </>
   )
@@ -240,8 +240,8 @@ function Lining({ points, holes = [], at, t = 0.03, side = false, children }) {
 
 // The inside of the twin house: bare floors, walls and ceilings, nothing in it.
 function EmptyRooms({ doors, windows }) {
-  const white = <TrueColorMaterial color="#c9c7c2" fill={0.3} roughness={1} side={THREE.DoubleSide} />
-  const screed = <TrueColorMaterial color="#8f8b84" fill={0.25} roughness={1} />
+  const white = <TrueColorMaterial color="#c9c7c2" fill={0.3} roughness={1} side={THREE.DoubleSide} {...LAMPLESS} />
+  const screed = <TrueColorMaterial color="#8f8b84" fill={0.25} roughness={1} {...LAMPLESS} />
   const top = UP_FLOOR + UP_CEILING, d = h => U.width / 2 - (h - UP_FLOOR) / TAN   // center line → slope lining at height h
   const slope = (s, h1) => [[MID + s * d(h1), h1], [MID + s * d(top), top], [MID + s * (d(top) + 0.05), top], [MID + s * (d(h1) + 0.05), h1]]
   const gl = ENTRANCE.fromLeft, gr = gl + ENTRANCE.width, wh = WALL_HEIGHT
@@ -275,7 +275,7 @@ export function Twin({ cladding }) {
   const { cx, cy, turnDeg } = PLACE.twin
   const y0 = terrain.at(cx - MID, cy - H_LEFT / 2) - SITE.ground
   const pane = <meshStandardMaterial color="#a9bcc6" transparent opacity={0.16} roughness={0.08} metalness={0.2} depthWrite={false} />
-  const frame = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} />
+  const frame = <TrueColorMaterial color={BLACK} fill={0.2} roughness={0.6} side={THREE.DoubleSide} {...LAMPLESS} />
   const xr = W_BOTTOM + WALL_THICK, ceil = UP_FLOOR + UP_CEILING, half = h => U.width / 2 - h / TAN
   const gable = [[U.x1, UP_FLOOR], [U.x2, UP_FLOOR], [MID + U.ceilingW / 2, ceil], [MID - U.ceilingW / 2, ceil]]
   const gl = ENTRANCE.fromLeft, d1 = STEP_Y + TERRACE_DOOR.fromTop, w2 = H_LEFT - RIGHT_WINDOW.fromBottom, t2 = W_TOP - TOP_WINDOW.fromRight
@@ -315,7 +315,7 @@ export function Twin({ cladding }) {
             </group>
           ))}
           <EmptyRooms doors={doors} windows={windows} />
-          <Box x1={BACK} x2={xr} y1={BACK} y2={FRONT} h1={-1.6} h2={-0.12}><TrueColorMaterial color={CONCRETE} fill={0.25} /></Box>
+          <Box x1={BACK} x2={xr} y1={BACK} y2={FRONT} h1={-1.6} h2={-0.12}><TrueColorMaterial color={CONCRETE} fill={0.25} {...LAMPLESS} /></Box>
         </Merged>
       </group>
     </group>

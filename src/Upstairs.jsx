@@ -9,6 +9,7 @@ import PlatformBed from './PlatformBed'
 import { SocketPlate, SwitchPlate } from './WallPlates'
 import Lamp from './Lamp'
 import { parquetTexture } from './floorTiles'
+import { useShadowsOf } from './redraw'
 
 const FONT = "'Helvetica Neue', Arial, sans-serif"
 const Y1 = U.back.y1, Y2 = U.front.y2            // room faces of the back and front glazing
@@ -442,6 +443,7 @@ export function WallSwitch({ y, out, doorW, x = DOOR_X1 + doorW + SOCK.fromDoor 
 // partition, `out` points into the room (±1). Click to open or close.
 function DoorLeaf({ y, out, doorW }) {
   const [open, setOpen] = useState(true)
+  useShadowsOf(open)
   const w = doorW - 2 * DOOR.frame - 0.006, h = U.doorH - DOOR.frame - 0.01
   const toggle = e => { if (e.delta < 5) { e.stopPropagation(); setOpen(o => !o) } }
   return (
@@ -542,7 +544,7 @@ export default function Upstairs() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ background: '#fff', borderRadius: 12, padding: 12 }}><Plan /></div>
         <div style={{ height: '80vh', background: '#1a1f2a', borderRadius: 12, overflow: 'hidden', position: 'relative' }}>
-          <Canvas shadows camera={{ position: [8.5, 7.5, 9.5], fov: 42 }}>
+          <Canvas shadows frameloop="demand" camera={{ position: [8.5, 7.5, 9.5], fov: 42 }}>
             <ambientLight intensity={0.9} />
             <directionalLight position={[6, 12, 5]} intensity={1.3} castShadow shadow-normalBias={0.04} shadow-mapSize-width={2048} shadow-mapSize-height={2048} />
             <Scene roof={roof} />

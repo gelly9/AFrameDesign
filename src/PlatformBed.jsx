@@ -4,6 +4,7 @@ import { Spot } from './Lamp'
 import { RoundedBox } from '@react-three/drei'
 import Bedding from './Bedding'
 import { TrueColorMaterial } from './materials'
+import { useShadowsOf } from './redraw'
 import { parquetTexture } from './floorTiles.js'
 import { UPSTAIRS as U, UP_BED as B } from './cabinData.js'
 
@@ -15,6 +16,7 @@ const WOOD = B.wood.color, WOOD_DK = '#b58e60'
 // `front` is the platform's front plane, `len` the drawer's length.
 function Drawer({ s, front, len }) {
   const [open, setOpen] = useState(false)
+  useShadowsOf(open)
   const { x1, x2, h } = B.drawer
   const w = x2 - x1, t = 0.018, body = h - 0.04
   const toggle = e => { if (e.delta < 5) { e.stopPropagation(); setOpen(o => !o) } }
@@ -52,6 +54,7 @@ const LAMP_AIMS = [
 const HEAD_L = 0.10, BASE_H = 0.028
 function ReadingLamp({ s, on }) {
   const [step, setStep] = useState(0)
+  useShadowsOf(step)
   const { end, at, power } = LAMP_AIMS[step]
   const target = useMemo(() => new THREE.Object3D(), [])
   const { neck, headQ } = useMemo(() => {

@@ -1,5 +1,24 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { ShaderChunk } from 'three'
+
+// three looks up a lamp's shadow even on faces turned away from it, which get no light
+// anyway. At night those lookups are the dearest part of the picture.
+const LIT = 'directLight.visible && receiveShadow', CHUNK = 'lights_fragment_begin'
+if (!ShaderChunk[CHUNK].includes(`${LIT} &&`))
+  ShaderChunk[CHUNK] = ShaderChunk[CHUNK].replaceAll(LIT, `${LIT} && dot( geometryNormal, directLight.direction ) > 0.0`)
+
+// Leaves some kinds of lamp out of the sum: all of them for what lies beyond their reach
+// (the land), the spots for the outside of the house. Those cast no shadows, so the
+// kitchen's would shine through the wall onto the terrace.
+const without = kinds => {
+  const sum = ShaderChunk[CHUNK].replace(new RegExp(`#if \\( NUM_(${kinds})_LIGHTS > 0 \\)[^\\n]*`, 'g'), '#if 0')
+  return {
+    onBeforeCompile: shader => { shader.fragmentShader = shader.fragmentShader.replace(`#include <${CHUNK}>`, sum) },
+    customProgramCacheKey: () => kinds,
+  }
+}
+export const LAMPLESS = without('POINT|SPOT'), SPOTLESS = without('SPOT')
 
 // Matte material whose color reads true. The sunset environment map tints
 // surfaces (blue from above, pink from the sides), so its share is kept low and

@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SITE, PLACE, W_BOTTOM, H_LEFT } from './cabinData.js'
-import { TrueColorMaterial } from './materials'
+import { invalidate } from '@react-three/fiber'
+import { TrueColorMaterial, LAMPLESS, SPOTLESS } from './materials'
 import { grassTexture } from './floorTiles'
 import dataUrl from './assets/terrain.bin?url'
 import mapUrl from './assets/terrain.jpg'
@@ -123,13 +124,13 @@ function Neighbors({ at }) {
     <>
       {NEIGHBORS.map(n => (
         <group key={n.at.join()} position={[n.at[0], at(...n.at), n.at[1]]} rotation={[0, n.turn, 0]}>
-          <mesh position={[0, n.h / 2 - 1, 0]} raycast={() => null}><boxGeometry args={[n.w, n.h + 2, n.d]} /><TrueColorMaterial color={n.walls} fill={0.2} roughness={1} /></mesh>
-          <mesh geometry={roofShape} position={[0, n.h, 0]} scale={[n.w, n.roof / 0.85, n.d]} raycast={() => null}><TrueColorMaterial color={n.tiles} fill={0.2} roughness={1} /></mesh>
+          <mesh position={[0, n.h / 2 - 1, 0]} raycast={() => null}><boxGeometry args={[n.w, n.h + 2, n.d]} /><TrueColorMaterial color={n.walls} fill={0.2} roughness={1} {...LAMPLESS} /></mesh>
+          <mesh geometry={roofShape} position={[0, n.h, 0]} scale={[n.w, n.roof / 0.85, n.d]} raycast={() => null}><TrueColorMaterial color={n.tiles} fill={0.2} roughness={1} {...LAMPLESS} /></mesh>
         </group>
       ))}
       {cables.map((g, i) => <mesh key={i} geometry={g} raycast={() => null}><meshBasicMaterial color="#26272a" /></mesh>)}
       {POLES.map(p => (
-        <mesh key={p.join()} position={[p[0], at(...p) + POLE_TOP / 2 - 0.3, p[1]]} raycast={() => null}><boxGeometry args={[0.28, POLE_TOP + 0.6, 0.28]} /><TrueColorMaterial color="#b9b5ac" fill={0.2} roughness={1} /></mesh>
+        <mesh key={p.join()} position={[p[0], at(...p) + POLE_TOP / 2 - 0.3, p[1]]} raycast={() => null}><boxGeometry args={[0.28, POLE_TOP + 0.6, 0.28]} /><TrueColorMaterial color="#b9b5ac" fill={0.2} roughness={1} {...LAMPLESS} /></mesh>
       ))}
     </>
   )
@@ -207,6 +208,8 @@ const block = (o, rand, c) => {
   c.setScalar(0.85 + rand(3) * 0.15)
 }
 
+const LAMP_REACH = 13        // m from the middle of the house; no lamp shines farther
+
 export default function Terrain({ terrain, night }) {
   const { near, far } = useMemo(() => {
     const { R0, R1, M, step } = terrain
@@ -214,12 +217,15 @@ export default function Terrain({ terrain, night }) {
     const inner = [0.01, 6, ...Array.from({ length: NEAR + 14 }, (_, j) => r(j))]          // to ~75 m
     const outer = Array.from({ length: M - NEAR - 13 }, (_, k) => r(k + NEAR + 13))
     outer[outer.length - 1] = R1
-    return { near: rings(terrain, inner, false), far: rings(terrain, outer, true) }
+    const near = rings(terrain, inner, false)
+    const reach = inner.findIndex(v => v >= LAMP_REACH) * terrain.N * 6          // light from the windows falls up to here
+    near.addGroup(0, reach, 0); near.addGroup(reach, near.index.count - reach, 1)
+    return { near, far: rings(terrain, outer, true) }
   }, [terrain])
   // every 40th house of the flat part
   const blocks = useMemo(() => terrain.houses.filter(([x, z], i) => i % 40 === 0 && Math.hypot(x, z) > 850 && Math.hypot(x, z) < 1700 && terrain.at(x, z) < -58), [terrain])
   const map = useMemo(() => {
-    const t = new THREE.TextureLoader().load(mapUrl)
+    const t = new THREE.TextureLoader().load(mapUrl, () => invalidate())
     t.colorSpace = THREE.SRGBColorSpace
     t.wrapS = THREE.RepeatWrapping
     t.anisotropy = 8
@@ -235,13 +241,16 @@ export default function Terrain({ terrain, night }) {
   return (
     <>
       {night && <TownLights terrain={terrain} />}
-      <mesh geometry={near} receiveShadow raycast={() => null}><TrueColorMaterial map={grassTexture()} fill={0.25} roughness={1} /></mesh>
-      <mesh geometry={far} raycast={() => null}><TrueColorMaterial map={map} fill={0.25} roughness={1} /></mesh>
-      <Many geometry={shapes.tree} at={terrain.at} list={terrain.trees} place={tree}><TrueColorMaterial color="#42592f" fill={0.15} roughness={1} /></Many>
+      <mesh geometry={near} receiveShadow raycast={() => null}>
+        <TrueColorMaterial attach="material-0" map={grassTexture()} fill={0.25} roughness={1} {...SPOTLESS} />
+        <TrueColorMaterial attach="material-1" map={grassTexture()} fill={0.25} roughness={1} {...LAMPLESS} />
+      </mesh>
+      <mesh geometry={far} raycast={() => null}><TrueColorMaterial map={map} fill={0.25} roughness={1} {...LAMPLESS} /></mesh>
+      <Many geometry={shapes.tree} at={terrain.at} list={terrain.trees} place={tree}><TrueColorMaterial color="#42592f" fill={0.15} roughness={1} {...LAMPLESS} /></Many>
       <Neighbors at={terrain.at} />
-      <Many geometry={shapes.block} at={terrain.at} list={blocks} place={block}><TrueColorMaterial color="#e6e0d4" fill={0.2} roughness={1} /></Many>
-      <Many geometry={shapes.walls} at={terrain.at} list={terrain.houses} place={house}><TrueColorMaterial color="#d8d0c0" fill={0.2} roughness={1} /></Many>
-      <Many geometry={shapes.roof} at={terrain.at} list={terrain.houses} place={roof}><TrueColorMaterial color="#ffffff" fill={0.05} roughness={1} /></Many>
+      <Many geometry={shapes.block} at={terrain.at} list={blocks} place={block}><TrueColorMaterial color="#e6e0d4" fill={0.2} roughness={1} {...LAMPLESS} /></Many>
+      <Many geometry={shapes.walls} at={terrain.at} list={terrain.houses} place={house}><TrueColorMaterial color="#d8d0c0" fill={0.2} roughness={1} {...LAMPLESS} /></Many>
+      <Many geometry={shapes.roof} at={terrain.at} list={terrain.houses} place={roof}><TrueColorMaterial color="#ffffff" fill={0.05} roughness={1} {...LAMPLESS} /></Many>
     </>
   )
 }

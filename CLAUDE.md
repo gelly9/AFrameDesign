@@ -50,7 +50,8 @@ Dimensions are drawn to **centerlines** (e.g. studs are dimensioned to their cen
 - `Cabin3D.jsx`: `<Canvas>` with OrbitControls, showing the whole house (`Exterior.jsx` is the roof, cladding and site). **Click the floor (through the glass) to move the 1.80m scale figure** (`handlePick` → `insideRoom` point-in-polygon constraint). Fixed furniture and structure sit inside `<Merged>` (`src/Merged.jsx`), which joins look-alike meshes to save draw calls: keep lamps and moving parts outside it, and extend its `rev` when something inside can change.
 
 - `Surroundings.jsx` / `Terrain.jsx`: day and night (all lamps off / on, one button; no single switches), sky, sun at the real direction (`PLACE`, `SUN` in `cabinData.js`) and the real land around, baked by `scripts/bake-terrain.py`. The repository is public: never write the exact coordinates into it.
-- Lamps (`Lamp.jsx`) need a `name`; while walking, `lampsNear` keeps a constant few of them on (`LAMPS`), because each costs time on every pixel.
+- Lamps (`Lamp.jsx`) need a `name`; a constant few of them are on at a time, inside and outside (`LAMPS`), because each costs time on every pixel. `LAMPLESS` / `SPOTLESS` (`materials.jsx`) leave lamps out of what they cannot reach.
+- The 3D view draws only on change (`frameloop="demand"`): anything that moves by itself must call `invalidate()`, and anything that alters shadows `shadowsChanged()` / `useShadowsOf()` (`src/redraw.js`).
 
 react-three-fiber/drei versions are pinned to the v8/v9 line for React 18 compatibility — do not bump to v9/v10 (those require React 19).
 

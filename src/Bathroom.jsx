@@ -8,6 +8,7 @@ import {
 import { floorTexture, stuccoTexture } from './floorTiles'
 import { TrueColorMaterial, WhitePaint } from './materials'
 import Merged from './Merged'
+import { useShadowsOf } from './redraw'
 
 const TAN = Math.tan(ROOF_PITCH_DEG * Math.PI / 180)
 const MID = (B.y1 + B.y2) / 2, LEN = B.y2 - B.y1
@@ -77,6 +78,7 @@ function Shell({ tile, opacity, onPick }) {
 // Opens into the bathroom, hinged on the jamb nearer the stairs. Click to open or close.
 function Door() {
   const [open, setOpen] = useState(true)
+  useShadowsOf(open)
   const [y1, y2] = BATH_DOOR_Y, h = BATHROOM_DOOR.height, J = 0.04, w = y2 - y1 - 2 * J
   const wood = <TrueColorMaterial color="#4a3925" />
   const frame = <TrueColorMaterial color="#241a10" />
