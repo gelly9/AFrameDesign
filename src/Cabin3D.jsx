@@ -23,7 +23,7 @@ import StairRailing from './StairRailing'
 import Merged from './Merged'
 import { FpsCounter, FpsLabel } from './Fps'
 import { Timber, grain } from './Wood'
-import { GLASS, tintedGlass } from './Glass'
+import { GLASS, tintedGlass, mirrorReady } from './Glass'
 import { shadowsChanged, onShadowsChanged, useShadowsOf } from './redraw'
 import sunsetUrl from './assets/sunset.hdr?url'
 import CoatRack from './CoatRack'
@@ -1050,12 +1050,14 @@ function NightReady() {
   const gl = useThree(s => s.gl), scene = useThree(s => s.scene), camera = useThree(s => s.camera)
   useEffect(() => {
     const t = setTimeout(() => {
+      mirrorReady(gl, scene, camera)
       if (scene.getObjectByProperty('isPointLight', true)) return            // night already
       const lamps = new THREE.Group()
       for (let i = 0; i < 4; i++) { const l = new THREE.PointLight('#fff', 0); l.castShadow = !PHONE; lamps.add(l) }
       for (let i = 0; i < 2; i++) lamps.add(new THREE.SpotLight('#fff', 0))
       scene.add(lamps)
       gl.compile(scene, camera)
+      mirrorReady(gl, scene, camera)
       scene.remove(lamps)
     }, 1500)
     return () => clearTimeout(t)
@@ -1268,6 +1270,7 @@ export default function Cabin3D() {
         {/* Center the model on the world origin */}
         <group position={[-cx, 0, -cy]}>
           <FloorTile.Provider value={tile}>
+          <group name="mirrored">            {/* the bathroom mirror shows all this (Glass.jsx) */}
           <Floor onPick={handlePick} tile={tile} />
           {/* top & bottom walls: tops clipped to the roof slope */}
           <ClippedXWall x1={0} x2={W_TOP}    wy={0}      outward={-1} opacity={1} op={TOP_WINDOW_OP} />
@@ -1275,7 +1278,7 @@ export default function Cabin3D() {
           <KneeWall opacity={1} />
           <SlopeLining opacity={1} />
           <RecessedOpening op={TOP_WINDOW_OP} outward={-1} />
-          <group name="mirrored"><RecessedOpening op={BATH_WINDOW_OP} outward={-1} /></group>
+          <RecessedOpening op={BATH_WINDOW_OP} outward={-1} />
           <RecessedOpening op={ENTRANCE_OP} outward={1} />
           <Merged rev={`${slat.color}`}>
             <Studs />
@@ -1310,6 +1313,7 @@ export default function Cabin3D() {
           <BathroomDrywall />
           <KitchenSpots on={night} />
           <StairLinkDrywall />
+          </group>
           {/* <DiningTable3D /> — swapped for the bar; keep for later */}
           <JoistPendant name="dining" on={night} cx={BAR.cx} cy={BAR.cy} coneBottom={1.72} />
           <JoistPendant name="living" on={night} cx={COFFEE.cx} cy={COFFEE.cy}
@@ -1344,7 +1348,7 @@ export default function Cabin3D() {
           ? <WalkControls cx={cx} cy={cy} inputRef={walkInput} isTouch={isTouch} night={night} />
           : <OrbitCam cx={cx} cy={cy} night={night} />}
       </Canvas>
-      <FpsLabel />
+      {!isTouch && <FpsLabel style={{ position: 'absolute', bottom: 24, right: 16 }} />}
       <div style={{ position: 'absolute', top: 16, right: 16, left: 16, display: 'flex', flexWrap: 'wrap',
                     justifyContent: 'flex-end', gap: 8, pointerEvents: 'none' }}>
         <button
@@ -1424,6 +1428,7 @@ export default function Cabin3D() {
             WPC: {clad.name}
           </button>
         )}
+        {isTouch && <FpsLabel />}            {/* the hint fills the bottom of a phone */}
       </div>
       {walk && !isTouch && (
         <div style={{

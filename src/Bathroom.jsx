@@ -191,7 +191,7 @@ function Vanity() {
 export default function Bathroom({ tile, opacity, onPick, night }) {
   const { vanity: V, mirror: M } = F
   return (
-    <group name="mirrored">
+    <group>
       <Shell tile={tile} opacity={opacity} onPick={onPick} />
       <Door />
       <Mirror r={M.d / 2} night={night} tile={tile} position={[(V.x1 + V.x2) / 2, M.h, B.y2 - 0.0255]} rotation={[0, Math.PI, 0]} />

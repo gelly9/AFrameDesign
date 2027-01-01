@@ -23,12 +23,12 @@ export function FpsCounter() {
   return null
 }
 
-export function FpsLabel() {
+export function FpsLabel({ style }) {
   return (
     <div ref={label} style={{
-      position: 'absolute', bottom: 24, right: 16, minWidth: 48, textAlign: 'center', pointerEvents: 'none',
+      alignSelf: 'center', minWidth: 48, textAlign: 'center', pointerEvents: 'none',
       background: 'rgba(0,0,0,0.45)', color: '#cbd5e1', padding: '5px 10px', borderRadius: 6,
-      fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
+      fontFamily: 'system-ui, sans-serif', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', ...style,
     }}>idle</div>
   )
 }
