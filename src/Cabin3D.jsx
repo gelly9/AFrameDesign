@@ -31,6 +31,7 @@ import CoatRack from './CoatRack'
 import Bathroom from './Bathroom'
 import Exterior, { Twin } from './Exterior'
 import Surroundings from './Surroundings'
+import { useTerrain } from './Terrain'
 import Lamp, { Spot, PHONE } from './Lamp'
 import { SocketPlate, SwitchPlate } from './WallPlates'
 import { UpstairsModel, CeilingLight, WallSwitch } from './Upstairs'
@@ -883,7 +884,7 @@ function JoistPendant({ on, name, cx, cy, coneBottom = 1.60 }) {
 // ── Orbit (dollhouse) camera: damping + zoom/pan guardrails ──────────
 function OrbitCam({ cx, cy, night }) {
   const camera = useThree(s => s.camera), gl = useThree(s => s.gl)
-  const ref = useRef(), lamps = useLamps(night), side = useRef('front')
+  const ref = useRef(), lamps = useLamps(night), side = useRef('front'), terrain = useTerrain()
   useFrame(() => {
     if (Math.abs(camera.position.z) > 1) side.current = camera.position.z > 0 ? 'front' : 'rear'
     lightOnly(gl, lamps.current, o => LAMPS[side.current].includes(o.name))
@@ -893,6 +894,8 @@ function OrbitCam({ cx, cy, night }) {
     camera.position.set(8, 4, 16.5)      // default framing: the house from the front
     ref.current?.target.set(0, 1.8, 0)
     camera.updateProjectionMatrix()
+    const { near } = camera
+    return () => { camera.near = near; camera.updateProjectionMatrix() }
   }, [camera])
   const clamp = () => {
     const c = ref.current
@@ -901,11 +904,17 @@ function OrbitCam({ cx, cy, night }) {
     c.target.x = Math.max(-cx, Math.min(cx, c.target.x))
     c.target.z = Math.max(-cy, Math.min(cy, c.target.z))
     c.target.y = Math.max(0, Math.min(UP_FLOOR + 1, c.target.y))
+    // the land rises behind the house: stay above it
+    const low = terrain ? terrain.at(camera.position.x, camera.position.z) + 1.5 : 0
+    if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c.target) }
+    // from far away thin layers (road on grass) would flicker with a near plane this close
+    const near = Math.max(0.1, c.getDistance() * 0.02)
+    if (Math.abs(near - camera.near) > near * 0.05) { camera.near = near; camera.updateProjectionMatrix() }
   }
   return (
     <OrbitControls ref={ref} makeDefault onChange={clamp}
       enableDamping dampingFactor={0.08}
-      minDistance={2.5} maxDistance={22}
+      minDistance={2.5} maxDistance={160} zoomSpeed={1.5}
       maxPolarAngle={Math.PI / 2 - 0.05} />
   )
 }
